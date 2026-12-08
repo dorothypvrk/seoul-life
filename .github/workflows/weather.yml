@@ -1,0 +1,27 @@
+# 기상청에서 이태원의 날씨를 30분마다 받아 wx 가지의 wx.json 으로 올린다. 게임이 그 파일을 읽어 실제 날씨와 강수량에 맞춘다.
+name: weather
+on:
+  schedule:
+    - cron: "9,39 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: weather
+jobs:
+  wx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 기상청에서 날씨 받기
+        run: |
+          sh tools/wx_kma.sh > /tmp/wx.json
+          node -e "const o=require('/tmp/wx.json');if(!o.at)process.exit(1);console.log(JSON.stringify(o.now))"
+      - name: wx 가지에 올리기
+        run: |
+          mkdir /tmp/out && cp /tmp/wx.json /tmp/out/wx.json && cd /tmp/out
+          git init -q -b wx
+          git config user.name "weather"
+          git config user.email "weather@users.noreply.github.com"
+          git add wx.json && git commit -q -m "날씨 $(date -u +%FT%RZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wx
