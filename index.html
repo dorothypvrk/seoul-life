@@ -4803,7 +4803,7 @@ function dzMapOpen(){if(!dzMapOn())return false;let dark=false;try{dark=matchMed
  let me=null;if(S.mp){me=dzMapXY(S.mp.x,S.mp.y);h+=`<span class="dzpin me" style="left:${me[0].toFixed(2)}%;top:${me[1].toFixed(2)}%"><i></i><b>나</b></span>`}
  $("idBody").innerHTML=`<div class="dzmapw" id="dzMapW"><div class="dzmap" id="dzMap">${svg}${h}</div></div><div id="dzMapRow"><p class="note">가 보지 않은 곳은 물음표로 보여요. 주민에게 들은 곳은 이름이 먼저 보여요.</p></div>`;
  const W=$("dzMapW"),M=$("dzMap");if(me){W.scrollLeft=Math.max(0,me[0]/100*M.offsetWidth-W.clientWidth/2);W.scrollTop=Math.max(0,me[1]/100*M.offsetHeight-W.clientHeight/2)}
- M.onclick=e=>{const r=M.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let b=null,bd=1e9;for(const s of IT.spots){const [l,t]=dzMapXY(s[2],s[3]),d=Math.hypot(l/100*r.width-px,t/100*r.height-py);if(d<bd){bd=d;b=s}}if(b&&bd<=36)dzMapPick(b[0])};return true}
+ M.onclick=e=>{const r=M.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;if(o.hm){const [l,t]=dzMapXY(o.hm.x,o.hm.y);if(Math.hypot(l/100*r.width-px,t/100*r.height-py)<=30){dzMapHome();return}}let b=null,bd=1e9;for(const s of IT.spots){const [l,t]=dzMapXY(s[2],s[3]),d=Math.hypot(l/100*r.width-px,t/100*r.height-py);if(d<bd){bd=d;b=s}}if(b&&bd<=36)dzMapPick(b[0])};return true}
 function dzMapPick(k){const s=slSpot(k),M=$("dzMap"),R=$("dzMapRow");if(!s||!M||!R)return;const o=sl(),f=o.sp[k]||o.ru[k];for(const e of M.querySelectorAll(".dzpin"))e.classList.toggle("sel",e.dataset.k===k);
  R.innerHTML=`<p class="note"><b>${f?esc(s[1]):"아직 가 보지 않은 곳"}</b> · ${SLKY[s[4]][0]}${o.sp[k]?" · 도장을 찍은 곳":""}</p><div class="row"><button class="btn pri" id="dzMapGo">여기로 걸어가기</button></div>`;
  $("dzMapGo").onclick=()=>{openSheet(null);try{if(!cityMode){if(mapMode)setMapMode(false);setCity(true)}cityGo(s[2],s[3],S.gu)}catch(e){console.warn(e)}toast(f?`${s[1]} 쪽으로 걸어가요`:"물음표가 있는 쪽으로 걸어가요")}}
@@ -4883,6 +4883,24 @@ function dzPrecipFrame(now,dt){if(!SL||!CS||!cMe||!ccam)return;dzPrecipInit();
   for(let i=0;i<n;i++){const k=i*3;let y=b[k+1]-P.v*(.7+(i%5)*.12)*dt;b[k]+=Math.sin(now/900+i)*dt*.03/hx;if(y<0){y+=1.1;b[k]=Math.random()*2-1;b[k+2]=Math.random()*2-1}b[k+1]=y}
   const g=o.geometry;g.setDrawRange(0,n);g.attributes.position.needsUpdate=true;o.material.size=P.size*K;o.material.opacity=P.op}}
 Object.assign(window.__T8,{DZP,DZPR,DZPS,dzPrecipFrame,dzPrecipOut});
+/* ---------- v26 우리 집으로 가기 ----------
+   도로시가 알려 준 것(2026-12-09): "나"의 우리 집을 눌러도 집을 잘 찾아가지 않는다.
+   까닭: 한 동네 판에서도 예전 골목 화면의 집으로 걷게 하는 코드(goHome)가 불렸다. 거리에서는 아무 데도 가지 않았다.
+   - 집을 구했으면 그 건물 앞으로 걸어가고, 도착하면 우리 집 판이 열린다.
+   - 아직 구하지 않았으면 게스트하우스 앞으로 걸어가고, 도착하면 게스트하우스 판(내 방에 들어가기, 살 집 구하기)이 열린다.
+   - 지도의 우리 집 표시도 누를 수 있다. */
+function dzHomeAt(){const o=sl();if(slHmOk(o.hm)){const k=slFace(o.hm);return {x:k.fx,y:k.fy,mine:true,z:slZ(o.hm.z)[1]}}return {x:IT.home[0],y:IT.home[1]+1.2,mine:false,z:slZone(IT.home[0],IT.home[1])[1]}}
+function dzGoHome(){if(!SL)return false;try{window.__T8.r1.closePanel()}catch{}openSheet(null);if(inside){toast("지금 집 안에 있어요");return true}
+ try{if(mapMode)setMapMode(false);if(!cityMode)setCity(true)}catch(e){console.warn(e)}
+ const h=dzHomeAt(),cb=()=>{try{h.mine?slMyHome():slGuest()}catch(e){console.warn(e)}},d=S.mp?Math.hypot(S.mp.x-h.x,S.mp.y-h.y):9;
+ if(d<.6){cb();return true}
+ try{sfx("tap")}catch{}cityGo(h.x,h.y,S.gu,cb);
+ try{slBanner(h.mine?"우리 집":"게스트하우스",`${h.z} · 걸어서 ${Math.round(d*10)}m`)}catch{}
+ toast(h.mine?"우리 집으로 걸어가요":"아직 집을 구하기 전이라 게스트하우스로 걸어가요");return true}
+/* 지도에서 우리 집 표시를 눌렀을 때 */
+function dzMapHome(){const R=$("dzMapRow"),M=$("dzMap"),o=sl();if(!R||!o.hm)return;if(M)for(const e of M.querySelectorAll(".dzpin"))e.classList.toggle("sel",e.classList.contains("home"));
+ R.innerHTML=`<p class="note"><b>우리 집</b> · ${esc(slZ(o.hm.z)[1])}의 옥탑방</p><div class="row"><button class="btn pri" id="dzMapGo">우리 집으로 걸어가기</button></div>`;$("dzMapGo").onclick=()=>dzGoHome()}
+Object.assign(window.__T8,{dzGoHome,dzHomeAt,dzMapHome,goHome:()=>goHome()});
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -4931,7 +4949,7 @@ function closePhone(){$("phone").hidden=true;$("phoneBtn").setAttribute("aria-ex
 $("phoneBtn").onclick=()=>$("phone").hidden?openPhone():closePhone();
 cv.addEventListener("pointerdown",e=>{if(!$("phone").hidden)closePhone();try{ripple(e.clientX,e.clientY)}catch{}});
 function setPhoneBadge(n){const t=n>99?"99+":String(n);for(const id of ["phoneBadge","apb"]){const b=$(id);if(b){b.hidden=!n;b.textContent=t}}}
-function goHome(){if(!S.home){renderTown();openSheet("shTown");return}if(mapMode)setMapMode(false);if(S.gu!==S.home){travel(S.home,"home");return}if(inside)return;try{if(goMyHouse())return}catch{}walkMe(-8,-1.35);toast("우리 집으로 걸어가요")}
+function goHome(){if(SL){dzGoHome();return}if(!S.home){renderTown();openSheet("shTown");return}if(mapMode)setMapMode(false);if(S.gu!==S.home){travel(S.home,"home");return}if(inside)return;try{if(goMyHouse())return}catch{}walkMe(-8,-1.35);toast("우리 집으로 걸어가요")}
 
 /* ---------- 우리 집 안 ---------- */
 let inside=false,atDoor=false,inMe={x:160,y:200,tx:160,ty:170,w:0,act:null},inDoll=null;
