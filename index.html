@@ -6478,7 +6478,10 @@ function dzNbReg(w){const ud=cChunk&&cChunk.userData;if(!ud)return;const L=ud.np
  w.q={n,di:slDi(),sp,L:lab,m:mo,a,toy:w.g,nb:1,cx:w.x,cy:w.y,lx:sp.position.x,lz:sp.position.z};L.push(w.q)}
 function dzNbUnreg(w){try{const L=cChunk?.userData?.npcs;if(L&&w.q){const i=L.indexOf(w.q);if(i>=0)L.splice(i,1)}if(w.q){try{cChunk.remove(w.q.sp);cChunk.remove(w.q.L)}catch{}const j=CM.indexOf(w.q.m);if(j>=0)CM.splice(j,1)}}catch(e){}if(DZNB.by[w.nb]===w)delete DZNB.by[w.nb];DZNB.ws.delete(w)}
 const dzNbHeld=(w,now)=>{const h=CV.hold[w.nb];return (h&&Date.now()<h.u)||w.hold>now};
-const dzPplFrame273=dzPplFrame;dzPplFrame=function(now,dt){const H=[];for(const w of DZ7.ppl)if(w.nb&&dzNbHeld(w,now)){H.push([w,w.sp,w.g.rotation.y]);w.sp=0}else if(w.nb&&w.g.userData.look!=null)w.g.userData.look=null;dzPplFrame273(now,dt);
+const dzPplFrame273=dzPplFrame;dzPplFrame=function(now,dt){const H=[];for(const w of DZ7.ppl)if(w.nb&&dzNbHeld(w,now)){H.push([w,w.sp,w.g.rotation.y]);w.sp=0}else if(w.nb&&w.g.userData.look!=null)w.g.userData.look=null;
+ /* 이름 있는 이웃이 멀리 걸어가 사라졌다가 내 곁에 다시 서면 순간 이동처럼 보인다: 12칸쯤 멀어지면 발길을 돌린다(내가 걸어서 멀어진 때에만 거둬진다) */
+ try{for(const w of DZ7.ppl)if(w.nb&&S.mp&&now>(w.tb||0)){const d=Math.hypot(w.x-S.mp.x,w.y-S.mp.y);if(d>12&&w.d0!=null&&d>w.d0){w.dir=-w.dir;w.tb=now+5000}w.d0=d}}catch(e){DZNB.e=e}
+ dzPplFrame273(now,dt);
  for(const [w,sp,ry] of H){w.sp=sp;/* 멈춰 선 이웃은 걷는 몸짓을 하지 않고, 내가 가까이 있으면 나를 본다 */try{if(DZ7.ppl.includes(w)){w.g.rotation.y=ry;w.g.userData.look=Math.hypot(w.x-S.mp.x,w.y-S.mp.y)<8?Math.atan2(S.mp.x-w.x,S.mp.y-w.y):null;slPose(w.g,w.g.position,false,now/1000,null)}}catch{}}
  for(const w of [...DZNB.ws]){if(!DZ7.ppl.includes(w)){dzNbUnreg(w);continue}try{dzNbReg(w)}catch(e){DZNB.e=e}
   /* 이름표, 누르는 표시, 말풍선의 자리(q)는 걷는 인형의 자리와 늘 같다: 뒤따라오게 두면 말풍선이 인형과 떨어져 보인다 */
@@ -6624,7 +6627,7 @@ if(SL){
   else if(k.startsWith("take:")){if(dzJobTake(k.slice(5))){renderNote();try{$("shNote").scrollTop=0;$("nBody").scrollTop=0}catch{}}}});
  /* 나 화면의 단추 */
  document.addEventListener("click",e=>{const T=e.target;if(!T||!T.closest||!T.closest('[data-r1="sljob"]'))return;e.stopPropagation();try{window.__T8.r1.closePanel()}catch{}openNote("job")},true)}
-try{Object.assign(window.__T8,{DZJOB,DZJRN,DZJ,dzJobAct,dzJobRank,dzJobCheck,dzJobTake,dzJobWork,dzJobCan,dzJobHtml,dzJobHello,dzJobTick,dzJobLv,dzJobPay,dzJobDay,dzJobWho,jobStamp:(id,l)=>slStamp(id,l),jobTaste:(...a)=>addTaste(...a),jobErr:()=>String(DZJ.e||""),unreadOf:k=>unread(k),markReadOf:k=>markRead(k),v9rd:()=>Object.assign({},V9.rd||{})})}catch{}
+try{Object.assign(window.__T8,{DZJOB,DZJRN,DZJ,dzJobAct,dzJobRank,dzJobCheck,dzJobTake,dzJobWork,dzJobCan,dzJobHtml,dzJobHello,dzJobTick,dzJobLv,dzJobPay,dzJobDay,dzJobWho,jobStamp:(id,l)=>slStamp(id,l),jobTaste:(...a)=>addTaste(...a),jobErr:()=>String(DZJ.e||""),NPCS,unreadOf:k=>unread(k),markReadOf:k=>markRead(k),v9rd:()=>Object.assign({},V9.rd||{})})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -7215,7 +7218,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 16:55 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 17:01 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
