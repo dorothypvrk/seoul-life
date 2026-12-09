@@ -7154,10 +7154,11 @@ function dzFxShelf(){const f=V9.fx,first=!!(f&&f.s===1);let k=DZFXK[DZFX.pk]?DZF
  B.onclick=e=>{const c=e.target.closest("[data-fxk]");if(c){k=DZFX.pk=c.dataset.fxk;for(const b of B.querySelectorAll("[data-fxk]"))b.setAttribute("aria-pressed",String(b===c));now();try{sfx("tap")}catch{}return}
   if(e.target.closest("#fxWalk")){openSheet(null);dzFxWalk();return}
   if(e.target.closest("#fxOk")){const t=$("fxT").value.trim().replace(/\s+/g," ").slice(0,60),n=$("fxN").value.trim().slice(0,80);if(!t){toast("제목을 적어 주세요");return}openSheet(null);dzFxPut(k,t,n)}}}
-function dzFxPut(k,t,n){if(!DZFXK[k]||!t)return;if(!TC.some(c=>c.k===k&&c.t===t))addTaste(k,t,n,null,true,true);setPick(k,t)}
+function dzFxPut(k,t,n){if(!DZFXK[k]||!t)return;if(!TC.some(c=>c.k===k&&c.t===t))addTaste(k,t,n,null,true,true);DZFX.sh=1;try{setPick(k,t)}finally{DZFX.sh=0}}
 /* 올린 뒤: 불이 켜지고(첫 성공), 첫날이면 그 갈래의 주민이 찾아온다 */
 function dzFxAfterPut(k,t){if(!SL||!DZFXK[k]||!inside||insideOwner||placeIn)return;try{dzFxShelfPlace()}catch{}DZFX.glow={k,t0:performance.now()};try{sfx("coin")}catch{}
- const f=V9.fx;$("inNote").textContent="선반에 불이 켜졌어요.";
+ /* 방의 다른 단추(한 곡 걸기, 책 꽂기, 포스터 붙이기)로 올렸을 때는 그 단추의 안내 줄을 그대로 둔다 */
+ const f=V9.fx;if(DZFX.sh||(f&&f.s===1))$("inNote").textContent="선반에 불이 켜졌어요.";
  if(f&&f.s===1){f.k=k;f.g=TUNE.first.guide[k]||TUNE.first.skipGuide;f.tt=String(t).slice(0,40);dzFxMs("x1",k);dzFxStep(2);dzFxPlan()}}
 const setPick28=setPick;
 setPick=function(k,title){setPick28(k,title);try{const t=String(title||"").trim().slice(0,60);if(t&&DZFXK[k])dzFxAfterPut(k,t)}catch(e){console.warn(e)}};
@@ -7913,7 +7914,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 06:55 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 07:09 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
