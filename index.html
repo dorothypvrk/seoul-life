@@ -6354,21 +6354,23 @@ const cvBldOpen273=cvBldOpen;cvBldOpen=function(m){if(!dzBdSL())return cvBldOpen
 /* 들어가기: 내가 지은 집의 문은 내 방으로 이어진다 */
 function dzBdEnter(b){if(inside)return false;DZBD.in=b;enterHome(null);try{const n=String(b.n||"").trim();if(n)$("inTitle").textContent=n}catch{}return true}
 /* 만들기 창(한 동네 판) */
-const openMake273=openMake;openMake=function(){if(!dzBdSL())return openMake273();const wood=V9.bag.wood|0,T=BK.house,full=V9.bld.length>=5;
- cvSheet("만들기","집을 짓고, 지은 집을 돌봐요",`<div class="row"><button class="btn pri dzbti" data-mk="b:house" style="flex:1" ${full?"disabled":""}>${ic("build",18)}<span>${T[0]} 짓기 · ${T[1]}온</span></button></div>
+const openMake273=openMake;openMake=function(){if(!dzBdSL())return openMake273();const wood=V9.bag.wood|0,T=BK.house,full=V9.bld.length>=5,hm=slHmOk(sl().hm)?sl().hm:null;
+ cvSheet("집과 건물","사는 집, 내가 지은 건물을 한곳에서 돌봐요",`<div class="row"><button class="btn pri dzbti" data-mk="b:house" style="flex:1" ${full?"disabled":""}>${ic("build",18)}<span>${T[0]} 짓기 · ${T[1]}온</span></button></div>
  <p class="note">${full?"건물은 다섯 채까지 지을 수 있어요. 하나를 허물면 다시 지을 수 있어요.":"빈 땅이 없으면 동네 건물을 허물고 그 자리에 지어요. 가게와 장소, 이웃이 사는 집은 허물 수 없어요."}</p>
- <div class="lab">내 건물 ${V9.bld.length}/5</div>${V9.bld.length?V9.bld.map((b,i)=>`<div class="row dzbdrow"><span><b>${esc(dzBdName({...b,own:1}))}</b><small>${esc(slZone(b.x,b.y)[1])} · ${b.fl|0||1}층</small></span><button class="btn" data-mk="go:${i}">가기</button><button class="btn" data-mk="care:${i}">돌보기</button></div>`).join(""):`<p class="note">아직 지은 건물이 없어요.</p>`}
+ <div class="lab">사는 집</div>${hm?`<div class="row dzbdrow"><span><b>${esc(cvHomeName())}</b><small>${esc(slZ(hm.z)[1])} 옥탑방 · 이사는 ${SLMOVE}온</small></span><button class="btn" data-mk="hgo">가기</button><button class="btn" data-mk="hcare">돌보기</button></div>`:`<div class="row dzbdrow"><span><b>아직 집이 없어요</b><small>건물의 옥탑방에 입주해요 · 첫 입주는 무료</small></span><button class="btn" data-mk="hunt">살 집 구하기</button></div>`}
+ <div class="lab">내가 지은 건물 ${V9.bld.length}/5</div>${V9.bld.length?V9.bld.map((b,i)=>`<div class="row dzbdrow"><span><b>${esc(dzBdName({...b,own:1}))}</b><small>${esc(slZone(b.x,b.y)[1])} · ${b.fl|0||1}층</small></span><button class="btn" data-mk="go:${i}">가기</button><button class="btn" data-mk="care:${i}">돌보기</button></div>`).join(""):`<p class="note">아직 지은 건물이 없어요.</p>`}
  <div class="lab">나무 · 목재 ${wood}개</div><div class="row"><button class="btn" data-mk="cut">나무 베기${V9.bag.axe>0?"":" (도끼 필요)"}</button><button class="btn" data-mk="plant">나무 심기 · 씨앗 ${V9.bag.seed|0}개</button></div><p class="note">도끼와 씨앗은 마트에서 팔아요.</p>`);
  $("cellBody").onclick=e=>{const t=e.target.closest("[data-mk]");if(!t||t.disabled)return;const a=t.dataset.mk;if(a.startsWith("b:"))cvPlaceStart(a.slice(2));else if(a==="cut"){if(cvCut())openMake()}else if(a==="plant"){if(cvPlant())openMake()}
-  else if(a.startsWith("go:")){const b=V9.bld[+a.slice(3)];if(b){openSheet(null);const k=dzBdFace(b.x,b.y,bldW(b));cityGo(k.fx,k.fy,S.gu,null)}}else if(a.startsWith("care:")){const b=V9.bld[+a.slice(5)];if(b)cvBldOpen({t:"bld",own:1,b,nm:ME?.name||"나"})}}};
+  else if(a.startsWith("go:")){const b=V9.bld[+a.slice(3)];if(b){openSheet(null);const k=dzBdFace(b.x,b.y,bldW(b));cityGo(k.fx,k.fy,S.gu,null)}}else if(a==="hunt"){slHunt()}else if(a==="hcare"){slMyHome()}else if(a==="hgo"){openSheet(null);const k=slFace(hm);cityGo(k.fx,k.fy,S.gu,()=>slMyHome())}else if(a.startsWith("care:")){const b=V9.bld[+a.slice(5)];if(b)cvBldOpen({t:"bld",own:1,b,nm:ME?.name||"나"})}}};
 /* 이미 집을 지은 사람에게 한 번 알린다(도로시: "이미 집 지은 유저들이 있는데 그 사람들에게 집 들어갈 수 있는 거 안내해 줘").
    쪽지 창은 사람끼리만 쓰는 곳이라(규칙: 주민과 사람을 섞지 않는다) 게임을 열었을 때 뜨는 알림 창으로 알린다. V9.bdHi에 본 것을 적는다.
    자동 점검에서는 golmok.bdhi가 "1"일 때만 뜬다 */
 function dzBdHello(){const b=V9.bld[0];if(!b)return false;V9.bdHi=1;try{saveV9()}catch{}try{sfx("open")}catch{}
- cvSheet("지은 집 소식","이제 내가 지은 집에 들어갈 수 있어요",`<p class="serif">지은 집을 누르면 들어가고, 이름을 붙이고, 층을 올릴 수 있어요.</p><p class="note">집의 문은 내 방으로 이어져요. 맞팔 친구도 그 집에서 놀러 올 수 있어요. 지은 집은 "만들기"의 내 건물에서도 찾아가요. 집 모양도 동네 건물처럼 새로 섰어요.</p><div class="row"><button class="btn pri" id="dzBdHiGo" style="flex:1.4">내 집으로 가기</button><button class="btn" id="dzBdHiNo" style="flex:1">나중에</button></div>`);
+ cvSheet("지은 집 소식","이제 내가 지은 집에 들어갈 수 있어요",`<p class="serif">지은 집을 누르면 들어가고, 이름을 붙이고, 층을 올릴 수 있어요.</p><p class="note">집의 문은 내 방으로 이어져요. 맞팔 친구도 그 집에서 놀러 올 수 있어요. 지은 집은 오른쪽 단추의 "집과 건물"에서도 찾아가요. 집 모양도 동네 건물처럼 새로 섰어요.</p><div class="row"><button class="btn pri" id="dzBdHiGo" style="flex:1.4">내 집으로 가기</button><button class="btn" id="dzBdHiNo" style="flex:1">나중에</button></div>`);
  $("dzBdHiNo").onclick=()=>openSheet(null);$("dzBdHiGo").onclick=()=>{openSheet(null);try{const k=dzBdFace(b.x,b.y,bldW(b));cityGo(k.fx,k.fy,S.gu,()=>cvBldOpen({t:"bld",own:1,b,nm:ME?.name||"나"}))}catch(e){console.warn(e)}};return true}
 function dzBdTick(){try{if(!dzBdSL()||V9.bdHi||!V9.bld.length||!ME||!ME.name)return;if(navigator.webdriver&&lsGet("golmok.bdhi")!=="1")return;if(typeof dzFrFree==="function"&&!dzFrFree())return;if(CV.place)return;dzBdHello()}catch(e){}}
 if(SL)setInterval(dzBdTick,2300);
+try{const b=$("r1Make");if(b&&SL)b.setAttribute("aria-label","집과 건물")}catch(e){}
 try{const b=$("r1Make");if(b&&SL)b.onclick=()=>{try{window.__T8.r1.closePanel()}catch{}openMake()}}catch(e){}
 try{Object.assign(window.__T8,{DZBD,dzBdKeep,dzBdHello,dzBdTick,dzBdAt,dzBdLot,dzBdLots,dzBdWhy,dzBdEnter,dzBdSetName,dzBdName,cvSpotOk,cvPlaceStart,cvPlaceEnd,cvBuildAt,cvBldOpen,openMake,cvPlace:()=>CV.place,cvMarks:()=>CM,bldOf:()=>V9.bld,bdMe:()=>({x:S.mp.x,y:S.mp.y,yaw:cyaw,cd:cdist})})}catch{}
 /* ---------- v27.3 이사 온 이웃(도로시: "기능 없는 행인 대신 이름 있는 이웃. 캐릭터들이 각기 다르게 생겨야 함. 아니면 캐릭터들도 이사 오게") ----------
@@ -6993,7 +6995,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 15:29 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 15:32 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
