@@ -1942,6 +1942,8 @@ const TUNE={
   talkGapMin:10,                  /* 같은 주민과 이 안에 이어 말하면 한 번의 대화로 센다 */
   beatSec:60,putSec:60            /* 첫 판 길이를 적는 간격, 서버에 적는 간격 */
  },
+ /* 거리를 걷는 이웃 (37r_v27_daily) */
+ ppl:{minRoad:2.4},               /* 이보다 짧은 길 조각에는 세우지 않는다(제자리에서 방향만 바꾸며 떨던 결함. 작업 1에서 고침) */
  /* 첫 5분 (B3, 37ze_v28_first) */
  first:{
   guide:{song:"saemok",book:"ami",film:"pyeongsan"}, /* 올린 것에 맞춰 문을 두드리는 주민 */
@@ -5966,7 +5968,7 @@ function dzPplRoads(){if(DZ7.rd)return DZ7.rd;const out=[];try{slRoads()}catch{}
   for(let i=1;i<P.length;i++)C.push(C[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const len=C[C.length-1];if(len<3)continue;out.push({P,C,len,x0,x1,y0,y1,off:clamp((RW[k]||1)*.28,.14,.34)})}return DZ7.rd=out}
 function dzPplAt(R,s,side){const C=R.C,P=R.P;let i=1;while(i<C.length-1&&C[i]<s)i++;const a=P[i-1],b=P[i],L=C[i]-C[i-1]||1,f=clamp((s-C[i-1])/L,0,1),tx=(b[0]-a[0])/L,ty=(b[1]-a[1])/L;return{x:a[0]+(b[0]-a[0])*f-ty*R.off*side,y:a[1]+(b[1]-a[1])*f+tx*R.off*side,tx,ty}}
 /* 내 둘레 4~9칸(화면 밖, 안개 안)의 길 위에 세운다. 16칸 넘게 멀어지면 거둔다 */
-function dzPplSpawn(){if(!S.mp)return null;const RD=dzPplRoads(),m=S.mp,c=[];for(const R of RD){if(R.x1<m.x-10||R.x0>m.x+10||R.y1<m.y-10||R.y0>m.y+10)continue;for(let s=0;s<=R.len;s+=1.2){const p=dzPplAt(R,s,0),dd=Math.hypot(p.x-m.x,p.y-m.y);if(dd>4&&dd<9&&slIn(p.x,p.y))c.push([R,s])}}if(!c.length)return null;
+function dzPplSpawn(){if(!S.mp)return null;const RD=dzPplRoads(),m=S.mp,c=[];for(const R of RD){if(R.len<TUNE.ppl.minRoad||R.x1<m.x-10||R.x0>m.x+10||R.y1<m.y-10||R.y0>m.y+10)continue;for(let s=0;s<=R.len;s+=1.2){const p=dzPplAt(R,s,0),dd=Math.hypot(p.x-m.x,p.y-m.y);if(dd>4&&dd<9&&slIn(p.x,p.y))c.push([R,s])}}if(!c.length)return null;
  const r=hash("pp"+(DZ7.pn=(DZ7.pn|0)+1)+":"+Math.floor(Date.now()/1000)),[R,s]=c[r%c.length],pick=(a,sh)=>a[(r>>>sh)%a.length],male=(r>>>22)%2,hs=(typeof DZHAIR!=="undefined"?DZHAIR:[]).filter(h=>male?h[4]!=="f":h[4]!=="m"),fs=(typeof DZFIT!=="undefined"?DZFIT:[]).filter(f=>!male||f[2]!=="f"),g=slToy({bd:fs.length?fs[(r>>>6)%fs.length][0]:1+(r>>>6)%6,hm:hs.length?hs[(r>>>24)%hs.length][0]:"",hair:pick(DZPC.hair,8),skin:pick(DZPC.skin,11),top:pick(DZPC.top,13),bot:pick(DZPC.bot,17),es:DZEYE[(r>>>20)%DZEYE.length][0]});if(!g)return null;
  g.userData.ppl=1;CS.add(g);const w={g,R,s,side:(r>>>2)%2?1:-1,dir:(r>>>3)%2?1:-1,sp:.38+((r>>>9)%30)/100,ph:(r%97)/10};const p=dzPplAt(R,s,w.side*w.dir);w.x=p.x;w.y=p.y;return w}
 function dzPplFrame(now,dt){if(!SL||!CS||!S.mp)return;const t=now/1000,L=DZ7.ppl;if(now-DZ7.pt>900){DZ7.pt=now;const want=dzPplWant();for(let i=L.length-1;i>=0;i--){const w=L[i];if(Math.hypot(w.x-S.mp.x,w.y-S.mp.y)>16||L.length>want&&i===L.length-1){CS.remove(w.g);L.splice(i,1)}}if(L.length<want){const w=dzPplSpawn();if(w)L.push(w)}}
@@ -7914,7 +7916,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 07:09 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 08:04 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
