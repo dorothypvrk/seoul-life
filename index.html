@@ -5190,8 +5190,8 @@ const DZI={i:0,on:false,t:0};
 const DZINTRO=[
  ["walk","걸어 다녀요","땅을 누르면 그곳으로 걸어가요. 이름표를 누르면 거기까지 알아서 가요.","왼쪽 위 간판을 누르면 이태원 지도가 열려요."],
  ["stamp","도장을 모아요","물음표가 뜬 곳은 아직 가 보지 않은 곳이에요.","걸어가서 들르면 도장이 찍히고, 다시 들르면 작은 일이 하나씩 생겨요."],
- ["talk","주민과 이야기해요","이 동네에는 주민 다섯이 살아요. 가까이 가서 누르면 말을 걸 수 있어요.","이야기를 나눌수록 소문과 부탁을 들려줘요."],
- ["home","취향을 남기고 집을 구해요","음악, 영화, 책의 여운을 카드로 남기면 주민이 기억해요.","마음에 드는 건물을 골라 옥탑방에 입주할 수도 있어요."]];
+ ["talk","주민과 이야기해요","이 동네에는 주민 다섯이 살고, 길에는 이사 온 이웃이 걸어 다녀요. 가까이 가서 누르면 말을 걸 수 있어요.","이야기를 나눌수록 주민이 소문과 부탁을 들려줘요."],
+ ["home","취향을 남기고 집을 가져요","음악, 영화, 책의 여운을 카드로 남기면 주민이 기억해요. 옥탑방에 입주하거나 집을 지어 꾸밀 수 있어요.","친구 코드로 친구를 맺으면 서로의 집에 놀러 갈 수 있어요."]];
 function dzIntroAuto(){let f="";try{f=localStorage.getItem("golmok.intro")||""}catch{}if(f==="1")return true;if(f==="0")return false;return !navigator.webdriver}
 /* 가장 가까운 안 가 본 곳 */
 function dzIntroSpot(){try{const o=sl();let best=null,bd=1e9;for(const s of IT.spots){if(o.sp[s[0]])continue;const k=slMk(s),d=S.mp?Math.hypot(k.mx-S.mp.x,k.my-S.mp.y):0;if(d<bd){bd=d;best=s[0]}}return best}catch{return null}}
@@ -6445,18 +6445,22 @@ function dzNbReg(w){const ud=cChunk&&cChunk.userData;if(!ud)return;const L=ud.np
  w.q={n,di:slDi(),sp,L:lab,m:mo,a,toy:w.g,nb:1,cx:w.x,cy:w.y,lx:sp.position.x,lz:sp.position.z};L.push(w.q)}
 function dzNbUnreg(w){try{const L=cChunk?.userData?.npcs;if(L&&w.q){const i=L.indexOf(w.q);if(i>=0)L.splice(i,1)}if(w.q){try{cChunk.remove(w.q.sp);cChunk.remove(w.q.L)}catch{}const j=CM.indexOf(w.q.m);if(j>=0)CM.splice(j,1)}}catch(e){}if(DZNB.by[w.nb]===w)delete DZNB.by[w.nb];DZNB.ws.delete(w)}
 const dzNbHeld=(w,now)=>{const h=CV.hold[w.nb];return (h&&Date.now()<h.u)||w.hold>now};
-const dzPplFrame273=dzPplFrame;dzPplFrame=function(now,dt){const H=[];for(const w of DZ7.ppl)if(w.nb&&dzNbHeld(w,now)){H.push([w,w.sp]);w.sp=0}dzPplFrame273(now,dt);
- for(const [w,sp] of H){w.sp=sp;/* 멈춰 선 이웃은 걷는 몸짓을 하지 않는다 */try{if(DZ7.ppl.includes(w))slPose(w.g,w.g.position,false,now/1000,null)}catch{}}
+const dzPplFrame273=dzPplFrame;dzPplFrame=function(now,dt){const H=[];for(const w of DZ7.ppl)if(w.nb&&dzNbHeld(w,now)){H.push([w,w.sp,w.g.rotation.y]);w.sp=0}else if(w.nb&&w.g.userData.look!=null)w.g.userData.look=null;dzPplFrame273(now,dt);
+ for(const [w,sp,ry] of H){w.sp=sp;/* 멈춰 선 이웃은 걷는 몸짓을 하지 않고, 내가 가까이 있으면 나를 본다 */try{if(DZ7.ppl.includes(w)){w.g.rotation.y=ry;w.g.userData.look=Math.hypot(w.x-S.mp.x,w.y-S.mp.y)<8?Math.atan2(S.mp.x-w.x,S.mp.y-w.y):null;slPose(w.g,w.g.position,false,now/1000,null)}}catch{}}
  for(const w of [...DZNB.ws]){if(!DZ7.ppl.includes(w)){dzNbUnreg(w);continue}try{dzNbReg(w)}catch(e){DZNB.e=e}
+  /* 이름표, 누르는 표시, 말풍선의 자리(q)는 걷는 인형의 자리와 늘 같다: 뒤따라오게 두면 말풍선이 인형과 떨어져 보인다 */
+  if(w.q&&!(CV.hold[w.nb]&&Date.now()<CV.hold[w.nb].u)){w.q.cx=w.x;w.q.cy=w.y}
   const d=Math.hypot(w.x-S.mp.x,w.y-S.mp.y);if(d<1.7&&!w.near){w.near=1;w.hold=now+6000}else if(d>3.2)w.near=0}};
 /* 주민의 걸음(cvStep)이 걷는 이웃을 따라가게 한다. 말을 거는 동안(CV.hold)에는 선 자리에 머문다 */
 const cvTarget273=cvTarget;cvTarget=function(n,di){const w=DZNB.by[n.id];if(w&&DZ7.ppl.includes(w)){const h=CV.hold[n.id];if(h&&Date.now()<h.u)return[h.x,h.y,0];return[w.x,w.y,0]}return cvTarget273(n,di)};
+/* 말을 거는 동안 머무는 자리(cvHold)는 주민의 정해진 자리가 아니라 지금 걷다 선 그 자리다(도로시: "말풍선이 분리되어 보인다") */
+const cvHold273=cvHold;cvHold=function(id,ms){const w=DZNB.by[id];if(w&&DZ7.ppl.includes(w)){CV.hold[id]={x:w.x,y:w.y,u:Date.now()+ms};if(w.q){w.q.cx=w.x;w.q.cy=w.y}return}return cvHold273(id,ms)};
 /* 이름표에 이름이 적혀 있으니 대화창에도 이름으로 뜬다(만난 이웃으로 적어 둔다) */
 const cvTalk273=cvTalk;cvTalk=function(id){try{if(SL&&DZNBL[id]&&!IT.five[id]&&!V8.met[id]){V8.met[id]={aff:1,at:Date.now()};saveV8()}}catch{}return cvTalk273(id)};
 /* 인물 카드(AI에게 주는 글): 주민 다섯의 slCard 자리에 이웃의 삶과 동네를 적는다 */
 const slCard273=slCard;slCard=function(d){if(SL&&DZNBL[d.id]&&!IT.five[d.id]){const bx=Array.isArray(d.box)?d.box:[];
  return `\n[이 동네에서의 삶] 얼마 전 이태원으로 이사 와서 이 동네 길을 걸어 다니며 산다. 길에서 마주친 이웃과 짧게 이야기를 나눈다.${bx.length?` 요즘 좋아하는 것: 곡 〈${bx[0]||""}〉, 책 〈${bx[1]||""}〉, 영화 〈${bx[2]||""}〉. 취향을 물으면 이것으로 답하고, 묻지 않으면 늘어놓지 않는다.`:""}\n[동네] 서울 용산구 이태원. 이태원로, 세계 음식 거리, 퀴논길, 앤틱 가구 거리, 우사단로, 경리단길, 해방촌, 한남동이 걸어서 닿는다. 북쪽 하늘에 남산 타워가 보인다. 2022년 가을의 일은 먼저 꺼내지 않는다. 이웃이 꺼내면 조용히 애도하며 짧게 답한다. 실제 가게 이름이나 상표를 지어내지 않는다.`}return slCard273(d)};
-try{Object.assign(window.__T8,{DZNB,DZNBL,dzNbLook,dzNbNow,dzNbIn,slCard,cvTarget,cvTalk,nbPpl:()=>DZ7.ppl.map(w=>({nb:w.nb||"",x:w.x,y:w.y,q:!!(w.q&&(cChunk?.userData?.npcs||[]).includes(w.q)),lab:!!(w.q&&w.q.L),hold:dzNbHeld(w,performance.now())?1:0})),nbErr:()=>String(DZNB.e||""),/* 점검용: 여덟 이웃을 내 앞에 한 줄로 세워 모습을 본다 */nbLine:()=>Object.keys(DZNBL).map((id,i)=>{const g=slToy(dzNbLook(id)),r=(i-3.5)*.5,x=S.mp.x+Math.cos(cyaw)*r-Math.sin(cyaw)*.5,y=S.mp.y-Math.sin(cyaw)*r-Math.cos(cyaw)*.5;g.position.set(x*CK,hAt(x,y)*CK,y*CK);g.rotation.y=cyaw;CS.add(g);return id}),syncPeers,othersOf:()=>others,cOthersOf:()=>Object.keys(cOthers),slOthersOf:()=>Object.fromEntries(Object.entries(SLT.others).map(([k,o])=>[k,o.userData.lk||""]))})}catch{}
+try{Object.assign(window.__T8,{DZNB,DZNBL,dzNbLook,dzNbNow,dzNbIn,slCard,cvTarget,cvTalk,nbPpl:()=>DZ7.ppl.map(w=>({nb:w.nb||"",x:w.x,y:w.y,q:!!(w.q&&(cChunk?.userData?.npcs||[]).includes(w.q)),lab:!!(w.q&&w.q.L),hold:dzNbHeld(w,performance.now())?1:0})),nbErr:()=>String(DZNB.e||""),/* 점검용: 여덟 이웃을 내 앞에 한 줄로 세워 모습을 본다 */nbLine:()=>Object.keys(DZNBL).map((id,i)=>{const g=slToy(dzNbLook(id)),r=(i-3.5)*.27,x=S.mp.x+Math.cos(cyaw)*r-Math.sin(cyaw)*.45,y=S.mp.y-Math.sin(cyaw)*r-Math.cos(cyaw)*.45;g.position.set(x*CK,hAt(x,y)*CK,y*CK);g.rotation.y=cyaw;CS.add(g);return id}),syncPeers,othersOf:()=>others,cOthersOf:()=>Object.keys(cOthers),slOthersOf:()=>Object.fromEntries(Object.entries(SLT.others).map(([k,o])=>[k,o.userData.lk||""]))})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -7047,7 +7051,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 16:14 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 16:27 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
