@@ -1273,7 +1273,7 @@ Firebase CLI install instructions: https://firebase.google.com/docs/cli
 <script>/* ---------- 바깥 주소 판: Claude 밖에서 게임을 돌리는 층 ----------
    Claude 안에서는 플랫폼이 window.claude(db, user, room, sample, assets)를 준다. 바깥 주소에서는 이 조각이 같은 모양을 Firebase로 만들어 준다.
    순서: 로그인(구글 계정 또는 이메일과 비밀번호) > 초대 확인 > window.claude 준비 > 게임 스크립트를 실행.
-   - 처음 들어온 계정이 운영자가 되고 초대 코드를 정한다. 그 코드를 아는 계정만 이웃이 된다(web/firestore.rules, web/database.rules.json).
+   - 처음 들어온 계정이 운영자가 되고 초대 코드를 정한다. 그 코드나 이미 들어온 이웃의 친구 코드를 아는 계정만 이웃이 된다(web/firestore.rules, web/database.rules.json).
    - 기록은 Firestore에 게임이 쓰는 주소 그대로 둔다. 값은 {j: JSON 글} 한 칸에 넣는다(겹친 배열과 빈 값을 그대로 지키려고).
    - 같은 거리의 실시간 자리는 Realtime Database의 rooms/<방>/peers 에 둔다. 창을 닫으면 지워진다.
    - 주민의 AI는 Firebase의 AI 기능으로 Gemini의 무료 구간을 부른다(web/config.json의 ai.model). 한도를 넘거나 끊기면 게임이 준비된 말로 답하고 대화창에 그 사실을 알린다.
@@ -1339,7 +1339,14 @@ function showLogin(){
 
 /* ---- 초대 확인 ---- */
 const D=p=>FB.doc(fs,p),R=p=>FB.ref(rt,p);
-const ME={uid:"",ops:false};
+const ME={uid:"",ops:false,inv:""};
+/* 친구 코드(여섯 글자: I, O, 0, 1은 쓰지 않는다). 가입할 때 초대 코드 대신 이미 들어온 이웃의 친구 코드를 적어도 된다 */
+const FCRE=/^[A-HJ-NP-Z2-9]{6}$/;
+/* 내 친구 코드를 명부(codes)에 적어 둔다. 게임이 시작된 뒤 한 번 부른다. 서버 규칙이 예전 것이면 "denied"가 돌아온다 */
+async function fcReg(c){c=String(c||"").toUpperCase();if(!FCRE.test(c)||!ME.uid)return "bad";let st="ok";
+ try{const s=await FB.getDoc(D("codes/"+c));if(!s.exists())await FB.setDoc(D("codes/"+c),{uid:ME.uid,at:Date.now()})}catch(e){st=code(e)==="permission-denied"?"denied":"err"}
+ try{const s=await FB.get(R("codes/"+c));if(!s.exists())await FB.set(R("codes/"+c),ME.uid)}catch(e){if(st==="ok")st=/denied/i.test(code(e)+String(e&&e.message||""))?"denied-rt":"err-rt";console.warn("rt codes",code(e))}
+ return st}
 async function rtEnsure(val){try{const s=await FB.get(R("members/"+ME.uid));if(!s.exists())await FB.set(R("members/"+ME.uid),val)}catch(e){console.warn("rt members",code(e))}}
 async function saveInvite(c){await FB.setDoc(D("config/invite"),{code:c,at:Date.now()});await FB.set(R("invite"),c)}
 async function check(user){ME.uid=user.uid;
@@ -1352,13 +1359,17 @@ async function check(user){ME.uid=user.uid;
   const inv=await FB.getDoc(D("config/invite"));if(!inv.exists()){await askCode(true);return}
   return go()}
  const m=await FB.getDoc(D("members/"+ME.uid));
- if(m.exists()){await rtEnsure(String(m.data().code||""));return go()}
+ if(m.exists()){const c=String(m.data().code||"");if(m.data().fc&&FCRE.test(c))ME.inv=c;await rtEnsure(c);return go()}
  askJoin()}
 function askJoin(){
- gate(`<h1>초대 코드를 적어 주세요</h1><p>이 동네는 초대받은 이웃만 들어올 수 있어요. 초대한 사람에게 받은 코드를 적어 주세요.</p>
-<input id="ogCode" autocomplete="off" autocapitalize="none" placeholder="초대 코드" aria-label="초대 코드"><button class="pri" id="ogJoin">들어가기</button><button class="txt" id="ogOut">다른 계정으로 들어가기</button>`);
- $("ogJoin").onclick=async()=>{const c=$("ogCode").value.trim();err("");if(c.length<4){err("초대 코드를 다시 확인해 주세요");return}busy(true);
-  try{await FB.setDoc(D("members/"+ME.uid),{code:c,at:Date.now()});await rtEnsure(c);return go()}catch(e){err(code(e)==="permission-denied"?"초대 코드가 맞지 않아요":say(e))}busy(false)};
+ gate(`<h1>초대 코드나 친구 코드를 적어 주세요</h1><p>이 동네는 초대받은 이웃만 들어올 수 있어요. 초대한 사람에게 받은 초대 코드, 또는 이미 들어와 있는 친구의 친구 코드(여섯 글자)를 적어 주세요.</p>
+<input id="ogCode" autocomplete="off" autocapitalize="none" placeholder="초대 코드 또는 친구 코드" aria-label="초대 코드 또는 친구 코드"><button class="pri" id="ogJoin">들어가기</button><button class="txt" id="ogOut">다른 계정으로 들어가기</button>`);
+ $("ogJoin").onclick=async()=>{const c=$("ogCode").value.trim(),up=c.replace(/\s+/g,"").toUpperCase();err("");if(c.length<4){err("코드를 다시 확인해 주세요");return}busy(true);
+  /* 먼저 초대 코드로, 아니면 친구 코드로(대문자로 바꿔서) 두드려 본다 */
+  try{await FB.setDoc(D("members/"+ME.uid),{code:c,at:Date.now()});await rtEnsure(c);return go()}
+  catch(e){if(code(e)!=="permission-denied"){err(say(e));busy(false);return}}
+  if(FCRE.test(up)){try{await FB.setDoc(D("members/"+ME.uid),{code:up,fc:1,at:Date.now()});ME.inv=up;await rtEnsure(up);return go()}catch(e){if(code(e)!=="permission-denied"){err(say(e));busy(false);return}}}
+  err("코드가 맞지 않아요. 초대 코드나 친구의 친구 코드를 다시 확인해 주세요");busy(false)};
  $("ogCode").onkeydown=e=>{if(e.key==="Enter")$("ogJoin").click()};
  $("ogOut").onclick=out}
 /* 운영자가 초대 코드를 정한다. first: 처음 한 번(정해야 들어간다). 아니면 게임 안의 설정에서 부른 작은 창 */
@@ -1395,7 +1406,9 @@ const user={outside:true,
  me:async()=>{let h=0;for(const c of ME.uid)h=(h*31+c.charCodeAt(0))>>>0;return{color:COLS[h%COLS.length]}},
  profiles:async ids=>Object.fromEntries((ids||[]).map(i=>[i,{}])),
  can:async()=>true,canEdit:async()=>ME.ops,isOwner:async()=>ME.ops,
- signOut:out,inviteUi:()=>ME.ops?askCode(false):Promise.resolve(null)};
+ signOut:out,inviteUi:()=>ME.ops?askCode(false):Promise.resolve(null),
+ /* 친구 코드로 가입: 내 코드를 명부에 적기(fcReg), 나를 부른 친구의 코드(inviter: 친구 코드로 들어왔을 때만) */
+ fcReg,inviter:()=>ME.inv};
 
 /* 실시간 방: rooms/<방>/peers/<창> = {by, p: 자리 JSON, t}. 창을 닫으면 서버가 지운다 */
 let off=0;FB.onValue(R(".info/serverTimeOffset"),s=>{off=+s.val()||0});
@@ -6147,6 +6160,8 @@ try{Object.assign(window.__T8,{DZV,dzVolGet,dzVolSet,dzVolApply,dzVolRows,dzVolF
            (2) "나" 화면의 주민증 아래에 내 코드와 복사 단추. (3) 쪽지와 친구 창의 맨 위에도 같은 칸.
    - 코드를 따로 저장하지 않는다. 계정 번호에서 늘 같은 코드가 나오므로 누구의 화면에서나 같은 사람은 같은 코드다(저장 형식과 서버 규칙을 건드리지 않는다).
    - 초대 코드(바깥 주소에 들어올 때 적는 문 열쇠, 운영자가 정한 하나)와는 다른 것이다. 창에 그 차이를 한 줄로 적는다.
+   - 친구 코드로도 가입할 수 있다(바깥 주소 판): 이웃이 들어오면 자기 코드가 서버의 명부(codes)에 적히고(dzCodeReg),
+     새 사람이 가입 화면에 그 코드를 적으면 들어온다(src/web/shim.js의 askJoin, web/의 두 규칙). 들어온 사람은 그 코드의 주인에게 친구 신청이 저절로 간다(dzCodeThanks).
    - 자동 점검에서는 처음 창이 저절로 뜨지 않는다(예전 묶음을 가리지 않게). golmok.codehi를 "1"로 두면 점검에서도 뜬다. */
 const DZFC={hi:false};
 try{if(!ICON.copy)ICON.copy=[0,"<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a2 2 0 0 1 2-2h9\"/>"]}catch(e){}
@@ -6158,10 +6173,19 @@ async function dzCodeCopy(){const c=dzCodeMine();if(!c)return false;let ok=false
  toast(ok?`친구 코드 ${c}${josa(c,"을","를")} 복사했어요. 친구에게 보내 주세요`:`내 친구 코드는 ${c}예요. 적어서 친구에게 알려 주세요`);try{sfx("tap")}catch{}return ok}
 document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-dzcode]");if(!b||!SL)return;e.stopPropagation();const k=b.dataset.dzcode;
  if(k==="copy")dzCodeCopy();else if(k==="find"){try{dzDmOpen();setTimeout(()=>{try{const i=$("dzFrQ");if(i){i.scrollIntoView({block:"center"});i.focus({preventScroll:true})}}catch{}},80)}catch(e){console.warn(e)}}else if(k==="ok")try{openSheet(null)}catch{}},true);
+/* 바깥 주소 판: 내 친구 코드를 서버의 명부에 적어 둔다. 적혀 있으면 아직 가입하지 않은 친구가 가입 화면에 그 코드를 적고 들어올 수 있다
+   (도로시: "친구코드로 이 게임 가입할 수 있게 해 줘"). 서버 규칙이 예전 것이면 적히지 않는다(DZFC.reg가 "denied"). 5분마다 다시 해 본다 */
+async function dzCodeReg(){try{if(DZFC.regBusy||DZFC.reg==="ok"||!dzCodeOk()||typeof dzOut!=="function"||!dzOut()||!cap.user||!cap.user.fcReg)return;if(DZFC.regAt&&Date.now()-DZFC.regAt<3e5)return;
+  DZFC.regBusy=true;DZFC.regAt=Date.now();try{DZFC.reg=await cap.user.fcReg(dzCodeMine())}catch(e){DZFC.reg="err"}DZFC.regBusy=false}catch(e){DZFC.regBusy=false}}
+const dzCodeInv=()=>DZFC.reg==="ok";
+/* 친구 코드로 들어온 사람은 그 코드의 주인에게 친구 신청이 저절로 간다(한 번) */
+function dzCodeThanks(){try{if(V9.invAsk||!cap.user||!cap.user.inviter)return;const c=cap.user.inviter();if(!c){return}
+  const id=Object.keys(S.players).find(k=>k!==S.me.id&&k[0]!=="_"&&codeOf(k)===c);if(!id)return;V9.invAsk=1;try{saveV9()}catch{}
+  const {mut,sent}=dzFrSets();if(!mut.includes(id)&&!sent.includes(id)&&!isBlk(id))dzFrAsk(id)}catch(e){console.warn(e)}}
 /* 가입 뒤 한 번 뜨는 창 */
 function dzCodeHello(){const c=dzCodeMine();if(!c)return false;DZFC.hi=true;try{sfx("open")}catch{}
- cvSheet("내 친구 코드","가입하면 사람마다 하나씩 생겨요",`${dzCodeCard()}<p class="note">이 코드를 친구에게 알려 주세요. 친구가 "쪽지와 친구"의 친구 찾기에 넣으면 나에게 친구 신청을 보낼 수 있어요. 친구의 코드를 받았다면 내가 넣어도 돼요. 서로 수락하면 쪽지를 주고받고 집에 놀러 갈 수 있어요.</p><p class="note">코드는 바뀌지 않아요. "나" 화면과 "쪽지와 친구" 맨 위에서 언제든 다시 볼 수 있어요.${typeof dzOut==="function"&&dzOut()?" 들어올 때 적은 초대 코드와는 다른 거예요(초대 코드는 이 동네에 들어오는 열쇠, 친구 코드는 나를 찾는 이름표).":""}</p><div class="row"><button class="btn pri" data-dzcode="find">친구 코드 넣으러 가기</button><button class="btn" data-dzcode="ok">나중에</button></div>`);return true}
-function dzCodeTick(){try{if(!dzCodeOk())return;
+ cvSheet("내 친구 코드","가입하면 사람마다 하나씩 생겨요",`${dzCodeCard()}<p class="note">이 코드를 친구에게 알려 주세요. 친구가 "쪽지와 친구"의 친구 찾기에 넣으면 나에게 친구 신청을 보낼 수 있어요. 친구의 코드를 받았다면 내가 넣어도 돼요. 서로 수락하면 쪽지를 주고받고 집에 놀러 갈 수 있어요.</p><p class="note">${dzCodeInv()?"아직 가입하지 않은 친구라면, 가입 화면에서 초대 코드 대신 이 코드를 적고 들어올 수 있어요. ":""}코드는 바뀌지 않아요. "나" 화면과 "쪽지와 친구" 맨 위에서 언제든 다시 볼 수 있어요.${typeof dzOut==="function"&&dzOut()?" 들어올 때 적은 초대 코드와는 다른 거예요(초대 코드는 이 동네에 들어오는 열쇠, 친구 코드는 나를 찾는 이름표).":""}</p><div class="row"><button class="btn pri" data-dzcode="find">친구 코드 넣으러 가기</button><button class="btn" data-dzcode="ok">나중에</button></div>`);return true}
+function dzCodeTick(){try{if(!dzCodeOk())return;dzCodeReg();dzCodeThanks();
   /* "나" 화면 */
   const k=document.querySelector("#r1Panel .idk");if(k&&!document.getElementById("r1Panel").hidden&&!document.querySelector("#r1Panel .dzcode"))k.insertAdjacentHTML("afterend",dzCodeCard());
   /* 처음 한 번 */
@@ -6170,8 +6194,10 @@ function dzCodeTick(){try{if(!dzCodeOk())return;
   if(dzCodeHello()){V9.fcHi=1;try{saveV9()}catch{}}}catch(e){console.warn(e)}}
 if(SL)setInterval(dzCodeTick,1500);
 /* 쪽지와 친구 창의 맨 위 */
-const dzDmDraw273=dzDmDraw;dzDmDraw=function(){dzDmDraw273();try{const B=$("dzDmBody");if(B&&dzCodeOk()&&!B.querySelector(".dzcode"))B.insertAdjacentHTML("afterbegin",dzCodeCard()+`<p class="note dzcoden">이 코드를 친구에게 알려 주거나, 아래 친구 찾기에 친구의 코드를 넣어 주세요.</p>`)}catch(e){console.warn(e)}};
-try{Object.assign(window.__T8,{DZFC,dzCodeMine,dzCodeHello,dzCodeTick,dzCodeCopy,dzCodeCard,dzDmDraw,codeOf})}catch{}
+const dzDmDraw273=dzDmDraw;dzDmDraw=function(){dzDmDraw273();try{const B=$("dzDmBody");if(B&&dzCodeOk()&&!B.querySelector(".dzcode"))B.insertAdjacentHTML("afterbegin",dzCodeCard()+`<p class="note dzcoden">이 코드를 친구에게 알려 주거나, 아래 친구 찾기에 친구의 코드를 넣어 주세요.${dzCodeInv()?" 아직 가입하지 않은 친구는 가입 화면에 이 코드를 적으면 들어올 수 있어요.":""}</p>`)}catch(e){console.warn(e)}};
+/* 운영자의 설정: 친구 코드로 가입이 켜져 있는지(서버 규칙을 새로 붙였는지) */
+const dzLiveRows273=dzLiveRows;dzLiveRows=function(){let h=dzLiveRows273();try{if(typeof dzOut==="function"&&dzOut()&&DZB.op)h+=`<p class="note" id="dzCodeSt"><b>친구 코드로 가입</b> · ${dzCodeInv()?"켜짐. 이웃의 친구 코드로도 새 사람이 가입할 수 있어요.":DZFC.reg?"꺼짐. 서버 규칙(Firestore와 Realtime Database)을 새로 붙이면 켜져요.":"확인하는 중이에요."}</p>`}catch(e){}return h};
+try{Object.assign(window.__T8,{DZFC,dzCodeReg,dzCodeInv,dzCodeThanks,dzLiveRows,dzCodeMine,dzCodeHello,dzCodeTick,dzCodeCopy,dzCodeCard,dzDmDraw,codeOf})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -6762,7 +6788,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 14:48 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 14:57 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
