@@ -6817,7 +6817,7 @@ try{Object.assign(window.__T8,{slDayJob,slDayJobGo,slBookHtml,slBookClick,dzFitE
    - 모으기(37s renderCol): 숫자 타일
    - 거리의 오른쪽: 지도와 말하기 둘뿐. 오늘 할 일은 아래 메뉴로, 집과 건물은 나 화면의 타일로, 쪽지는 나 화면의 친구 타일로, 시점 바꾸기는 설정으로 갔다(단추는 숨겨 두었을 뿐 그대로 있다)
    - 오른쪽 위 도장 알약(#slHud)은 숨겼다: 도장 수는 수첩의 머리말에, 부탁과 집 구하기는 오늘 판에 있다
-   이 판에서 내린 것(코드는 그대로 둔다. 지우기 전에 도로시에게 묻는다): 주민 카드의 관계 단추(친구, 단짝, 고백, 청혼, 아이), 마트 선물과 옷 선물, 옷 교환, 수첩의 "톡"(예전 채팅창). 주민과의 대화는 거리에서 만나서 하는 것 하나다 */
+   이 판에서 내린 것(코드는 그대로 둔다. 지우기 전에 도로시에게 묻는다): 주민 카드의 관계 단추(친구, 단짝, 고백, 청혼, 아이), 마트 선물과 옷 선물, 옷 교환, 수첩의 "톡" 단추. 주민과의 대화는 둘이다: 거리에서 만나서 하는 것(카드의 "찾아가기")과 멀리서 보내는 톡(카드의 "톡 보내기", 올린 뒤 되살림) */
 try{if(!ICON.next)ICON.next=[0,"<path d=\"M9 5l7 7-7 7\"/>"]}catch{}
 const DZMN={e:null};
 const dzDots=aff=>{const k=Math.min(5,Math.ceil((aff||0)/2));return `<span class="dzdots" role="img" aria-label="친밀도 다섯 칸 가운데 ${k}칸">${[0,1,2,3,4].map(i=>`<i class="${i<k?"on":""}"></i>`).join("")}</span>`};
@@ -6843,21 +6843,23 @@ renderNote=function(){renderNote275();if(!SL)return;try{const sm=document.queryS
   if(nTab==="res"){const B=$("nBody");B.innerHTML=dzResHtml();for(const c of B.querySelectorAll("canvas.dzrf"))dzFaceOf(c,c.dataset.face)}}catch(e){DZMN.e=e;console.warn(e)}};
 /* 작은 선물: 하루 한 번, 30온, 친밀도 2. 수첩에 있던 것과 같은 규칙이다 */
 function dzGift(id){const n=NPCS.find(x=>x.id===id),m=n&&V8.met[id],day=seoul().date;if(!m||V9.gift[id]===day||won()<30)return false;addWon(-30,`${n.name}에게 작은 선물`);m.aff=Math.min(10,(m.aff||0)+2);V9.gift[id]=day;saveV9();saveV8();toast(`${n.name}: "${(n.lines&&n.lines[0])||"고마워요."}"`);try{storyCheck()}catch{}return true}
-/* 주민 카드: 한 사람에 대한 것은 한 장에. 지금 어디 있는지와 찾아가기, 취향 셋, 이야기 장면, 부탁, 작은 선물 */
+/* 주민 카드: 한 사람에 대한 것은 한 장에. 지금 어디 있는지와 찾아가기, 취향 셋, 이야기 장면, 부탁, 톡 보내기, 작은 선물.
+   톡 보내기(v27.5 올린 뒤 도로시의 요청으로 되살림): 멀리 있는 주민에게도 1:1로 말을 건다. 사람 친구의 쪽지와 같은 대화창(shChat)에 "npc:" 글타래로 열린다 */
 const npcCard275=npcCard;
 npcCard=function(id){if(!SL)return npcCard275(id);const n=NPCS.find(x=>x.id===id);if(!n)return;const five=!!IT.five[id],m=V8.met[id]||(V8.met[id]={aff:1,at:Date.now()}),o=sl(),day=seoul().date;
  openSheet("shId");idTitle(five?"동네 주민":"이사 온 이웃");$("idSub").textContent=`${n.name}의 주민증`;const B=$("idBody");
- const sc=o.sc&&o.sc[id]||[],k=sc.filter(Boolean).length,L=SLSC[id]||[],nx=five&&slSceneNext(id)>=0,er=o.er&&o.er.id===id?o.er:null,oth=o.er&&!er?NPCS.find(q=>q.id===o.er.id):null,open=(m.aff||0)>=5,gift=V9.gift[id]===day,box=Array.isArray(n.box)?n.box:[];
+ const sc=o.sc&&o.sc[id]||[],k=sc.filter(Boolean).length,L=SLSC[id]||[],nx=five&&slSceneNext(id)>=0,er=o.er&&o.er.id===id?o.er:null,oth=o.er&&!er?NPCS.find(q=>q.id===o.er.id):null,open=(m.aff||0)>=5,gift=V9.gift[id]===day,box=Array.isArray(n.box)?n.box:[];let tku=0;try{tku=unread("npc:"+id)}catch{}
  const TK3=[["music","song","곡"],["book","book","책"],["film","film","영화"]];
  B.innerHTML=`<div class="dzrc"><div class="dzrcH"><span class="face"><canvas id="idCv" width="96" height="128"></canvas></span><div><b class="nm">${esc(n.name)}</b><small>${esc(n.role)} · ${five?"이태원 주민":"이사 온 이웃"}</small>${dzDots(m.aff)}</div></div>
  <div class="dzrcC row"><div><b>${five?`지금 ${esc(slWhere(id).replace(/^이태원 /,""))}에 있어요`:"거리를 걷고 있어요"}</b><small>${five?`말버릇 "${esc((n.lines&&n.lines[0])||"")}"`:"걷다가 마주치면 말을 걸어 보세요"}</small></div>${five?`<button class="btn pri" data-rc="go">찾아가기</button>`:""}</div>
  ${box.length?`<div class="lab">취향</div><div class="dzrcC">${open?TK3.map((t,i)=>{const had=TC.some(c=>c.k===t[1]&&c.t===String(box[i]||"").trim().slice(0,60));return box[i]?`<div class="tl">${ic(t[0],18)}<span>${esc(box[i])}</span><button class="btn" data-rc="box:${i}" aria-label="${esc(box[i])} 내 여운에 담기" ${had?"disabled":""}>${had?"담았어요":"담기"}</button></div>`:""}).join(""):`<div class="tl lock">${ic("lock",18)}<span>친밀도가 세 칸이 되면 좋아하는 곡, 책, 영화를 알려 줘요</span></div>`}</div>`:""}
  ${five?`<div class="lab">이야기</div><div class="dzrcC row"><span class="dzsc">${L.map((_,i)=>`<i class="${sc[i]?"on":""}"></i>`).join("")}</span><div><b>장면 ${k} / ${L.length}</b><small>${k>=L.length&&L.length?"모든 장면을 함께했어요":nx?"오늘 들려줄 이야기가 있어요. 찾아가 보세요":k?"더 가까워지면 다음 이야기를 해요":"가까워지면 이야기를 들려줘요"}</small></div></div>
  <div class="lab">부탁</div><div class="dzrcC row"><div>${er?`<b>${esc(slErrLabel(er))}</b><small>${er.ok?`${slErrOkText(er)}. 돌아가서 이야기해 주세요`:"해 주면 온을 받고 한 걸음 더 가까워져요"}</small>`:`<b>지금은 부탁이 없어요</b><small>${oth?`${esc(oth.name)}의 부탁을 하는 중이에요`:"세 마디 나누면 부탁이나 소문을 들려줘요"}</small>`}</div>${er?slErrBtn(er):""}</div>`:""}
- <div class="row dzrcG"><button class="btn dzib" data-rc="gift" ${gift||won()<30?"disabled":""}>${ic("gift",18)}${gift?"오늘 선물했어요":"작은 선물 · 30온"}</button></div></div>`;
+ <div class="row dzrcG"><button class="btn pri dzib" data-rc="talk" aria-label="${esc(n.name)}에게 톡 보내기">${ic("chat",18)}톡 보내기${tku?` · 새 글 ${tku}`:""}</button><button class="btn dzib" data-rc="gift" ${gift||won()<30?"disabled":""}>${ic("gift",18)}${gift?"오늘 선물했어요":"작은 선물 · 30온"}</button></div></div>`;
  dzFaceOf($("idCv"),id);
  B.onclick=e=>{if(!B.querySelector(".dzrc"))return;try{if(e.target.closest("[data-slgo],#slErrGo")&&slBookClick(e))return}catch(x){console.warn(x)}const b=e.target.closest("[data-rc]");if(!b)return;const a=b.dataset.rc;
   if(a==="go"){openSheet(null);try{cvGoTo(id)}catch(x){console.warn(x)}}
+  else if(a==="talk"){try{openSheet("shChat");openThread("npc:"+id)}catch(x){console.warn(x)}}
   else if(a==="gift"){if(dzGift(id))npcCard(id)}
   else if(a.startsWith("box:")){const i=+a.slice(4);if(box[i]){addTaste(TK3[i][1],box[i],`${n.name}의 추천`,null,true,true);toast(`${n.name}의 취향을 내 여운에 담았어요`);try{storyCheck()}catch{}npcCard(id)}}}};
 /* 도장판을 다 채웠을 때: 주민증에 이태원 도장이 찍히고, 만난 주민들이 그날과 다음 날 피드에 축하 글을 올린다(지어 둔 글이고 AI를 부르지 않는다) */
@@ -7475,7 +7477,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 21:24 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 00:17 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
