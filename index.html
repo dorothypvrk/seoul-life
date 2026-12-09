@@ -6310,7 +6310,9 @@ const cvLotSkip273=cvLotSkip;cvLotSkip=function(px,py,gx,gy){if(!dzBdSL())return
 function dzBdFace(x,y,w){const r=dzSeg(x,y,6);let ux=0,uy=1;if(r&&r.d>.01){ux=(r.px-x)/r.d;uy=(r.py-y)/r.d}const k=w*.45+.6;return{ux,uy,ry:Math.atan2(ux,uy),fx:x+ux*k,fy:y+uy*k}}
 const dzBdName=b=>{const T=BK[b.k]||["건물"],n=String(b.n||"").trim();return b.own||b.own===undefined?(n||"내 "+T[0]):(n?`${b.nm}의 ${n}`:`${b.nm}의 ${T[0]}`)};
 /* 자리 고르기: 건물을 누르면 그 건물에 붙는다 */
-function dzBdAt(x,y,ray){const p=CV.place;if(!p)return;const T=BK[p.k],L=dzBdLot(x,y,ray,1.7);let why="";if(L){x=Math.round(L[0]*100)/100;y=Math.round(L[1]*100)/100;why=dzBdKeep(L)}else{x=Math.round(x*10)/10;y=Math.round(y*10)/10;why=dzBdWhy(x,y)}
+function dzBdAt(x,y,ray){const p=CV.place;if(!p)return;const T=BK[p.k],L=dzBdLot(x,y,ray,1.7);let why="";
+ /* 길을 누르면 그리로 걸어간다(살 집 고르기와 같다). 고른 자리는 그대로 둔다. 걸어 다니며 허물 건물을 찾을 수 있어야 한다 */
+ if(!L&&ray&&roadNear(x,y,.95)&&slIn(x,y)){try{cityGo(x,y,S.gu,null);sfx("tap")}catch{}DZBD.walk=(DZBD.walk|0)+1;if(p.x==null||p.why)$("cvPlaceMsg").textContent="길을 누르면 걸어가요. 허물고 지을 건물을 눌러 주세요";return}if(L){x=Math.round(L[0]*100)/100;y=Math.round(L[1]*100)/100;why=dzBdKeep(L)}else{x=Math.round(x*10)/10;y=Math.round(y*10)/10;why=dzBdWhy(x,y)}
  if(!why&&Math.hypot(x-S.mp.x,y-S.mp.y)>14)why="너무 멀어요. 조금 더 가까운 자리를 눌러 주세요";p.x=x;p.y=y;p.why=why;p.lot=!!L;DZBD.why=why;
  const w=bldW({sz:1}),k=dzBdFace(x,y,w),hu=(3.2+.25)*DZW.U+1.2;if(!p.g||!p.dz){try{if(p.g)CS.remove(p.g)}catch{}p.g=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x27704f,transparent:true,opacity:.55,depthWrite:false}));p.g.renderOrder=6;p.dz=1;CS.add(p.g)}
  p.g.scale.set(w*CK*1.12,hu,w*.9*CK*1.12);p.g.position.set(x*CK,hAt(x,y)*CK+hu/2,y*CK);p.g.rotation.y=k.ry;p.g.material.color.set(why?0xc8221a:0x27704f);
@@ -6321,7 +6323,7 @@ const cvPlaceEnd273=cvPlaceEnd;cvPlaceEnd=function(){const p=CV.place;cvPlaceEnd
 const cvPlaceStart273=cvPlaceStart;cvPlaceStart=function(k){cvPlaceStart273(k);const p=CV.place;if(!p||!dzBdSL())return;try{$("cvPlaceNo").onclick=()=>cvPlaceEnd()}catch{}
  try{p.cd=SLT.cd!=null?SLT.cd:cdist;SLT.cd=Math.max(p.cd,104)}catch{}
  /* 처음에는 가장 가까운 건물을 골라 둔다. 초록으로 시작해야 무엇을 하는지 바로 보인다 */
- const L=dzBdLots().filter(q=>!dzBdKeep(q)).map(q=>[q,Math.hypot(q[0]-S.mp.x,q[1]-S.mp.y)]).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).map(a=>a[0])[0];if(L){dzBdAt(L[0],L[1],null);/* 고른 건물이 나보다 뒤(화면 위쪽)에 오게 시점을 돌린다. 안 그러면 카메라 뒤에 있어 초록 표시가 보이지 않는다 */try{cyaw=Math.atan2(S.mp.x-L[0],S.mp.y-L[1])}catch{}}else dzBdAt(p.x,p.y,null);toast(L?"허물고 지을 건물을 눌러 고르세요. 초록이면 지을 수 있어요":"지을 자리를 눌러 고르세요. 초록이면 지을 수 있어요")};
+ const L=dzBdLots().filter(q=>!dzBdKeep(q)).map(q=>[q,Math.hypot(q[0]-S.mp.x,q[1]-S.mp.y)]).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).map(a=>a[0])[0];if(L){dzBdAt(L[0],L[1],null);/* 고른 건물이 나보다 뒤(화면 위쪽)에 오게 시점을 돌린다. 안 그러면 카메라 뒤에 있어 초록 표시가 보이지 않는다 */try{cyaw=Math.atan2(S.mp.x-L[0],S.mp.y-L[1])}catch{}}else dzBdAt(p.x,p.y,null);toast(L?"허물고 지을 건물을 눌러 고르세요. 길을 누르면 걸어가요":"지을 자리를 눌러 고르세요. 초록이면 지을 수 있어요")};
 const cvBuildAt273=cvBuildAt;cvBuildAt=function(k,x,y){if(!dzBdSL())return cvBuildAt273(k,x,y);const T=BK[k];if(!T)return false;const L=dzBdLot(x,y,null,.3),why=L?dzBdKeep(L):cvSpotOk(x,y);if(why){toast(why);return false}
  if(V9.bld.length>=5){toast("건물은 다섯 채까지 지을 수 있어요");return false}if(T[2]&&(V9.bag.wood|0)<T[2])return false;if(!cvPay(T[1],T[0]+" 짓기"))return false;if(T[2])V9.bag.wood-=T[2];
  const b={i:Date.now().toString(36),x,y,k,fl:1,sz:1,c:"",sp:T[1],n:""};V9.bld.push(b);V9.bdHi=1;DZBD.n++;cvRedo();try{sfx("fan");slVib(40)}catch{}try{postAct(L?`동네 건물을 허물고 ${T[0]}${josa(T[0],"을","를")} 지었어요`:`${T[0]}${josa(T[0],"을","를")} 지었어요`)}catch{}
@@ -6995,7 +6997,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 15:32 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 15:38 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
