@@ -5571,6 +5571,25 @@ function dzTownFeed(B){const o=n7(),d=today10(),s=seoul(),L=dzFeedList(),un=DZRE
  dzFaces(B);o.fd.seen=Date.now();saveV9();dzFeedBadge();try{slMark("news")}catch{}
  /* 뿅: 한 것으로 바뀐 카드는 잠깐 커졌다가 사라진다. 움직임 줄이기에서는 바로 사라진다 */
  const pops=[...B.querySelectorAll(".n7pop")];if(pops.length){try{sfx("ok")}catch{}setTimeout(()=>{for(const e of pops)e.remove();if(!all&&B.isConnected&&!B.querySelector(".tcard.n7c")&&!B.querySelector(".n7e")){const h=B.querySelector(".n7h");if(h)h.insertAdjacentHTML("afterend",`<div class="empty n7e">올라온 글은 다 봤어요. 주민의 새 글은 아침과 낮에 올라와요.</div>`)}},matchMedia("(prefers-reduced-motion:reduce)").matches?0:460)}}
+/* 친구 칸도 같은 규칙(v27.2, 도로시의 요청: "피드에서 친구 파트도 그대로 떠 있잖아"):
+   - 공명한 여운은 뿅 하고 사라진다. 한 번 본 여운은 피드를 닫으면 다음부터 뜨지 않는다. 사라진 것은 "지난 여운 보기"로 다시 본다.
+   - 열려 있는 모임 카드는 그대로 둔다(자리가 차는 것을 보러 다시 오는 카드다). 끝난 모임은 본 것으로 친다.
+   - 적는 곳: o.fd.fk(여운 카드와 끝난 모임의 열쇠마다 1 보여 줌, 2 사라짐. 400개까지) */
+function dzFfMap(){const o=n7();if(!o.fd.fk||typeof o.fd.fk!=="object"||Array.isArray(o.fd.fk))o.fd.fk={};return o.fd.fk}
+function dzFfCommit(){const st=DZ7.ffStage;if(!st)return false;DZ7.ffStage=null;DZ7.ffAll=0;DZ7.ffDone=null;const fk=dzFfMap();for(const id of st)fk[id]=2;const ks=Object.keys(fk);if(ks.length>400)for(const k of ks.slice(0,ks.length-400))delete fk[k];saveV9();return true}
+function dzFfApply(){const F=$("tFeed");if(!F||!SL)return;const fk=dzFfMap(),all=!!DZ7.ffAll,st=DZ7.ffStage||(DZ7.ffStage=new Set()),dn=DZ7.ffDone||(DZ7.ffDone=new Set()),pops=[];let gone=0;
+ const each=(id,c,done)=>{if(!c||!id)return;const was=fk[id]|0;
+  if(was===2&&!st.has(id)){gone++;if(all)c.classList.add("n7old");else c.remove();return}
+  if(done&&was===1&&!dn.has(id)){fk[id]=2;st.delete(id);gone++;c.classList.add("n7pop");pops.push(c);return}
+  if(done)dn.add(id);st.add(id);fk[id]=fk[id]||1};
+ for(const b of [...F.querySelectorAll("[data-rs]")])each("t:"+b.dataset.rs,b.closest(".tcard"),RS.includes(b.dataset.rs));
+ try{const ev={};for(const E of slEvPosts())ev[E.id]=E;for(const c of [...F.querySelectorAll(".slEvC[data-ev]")]){const E=ev[c.dataset.ev];if(E&&!E.open)each("e:"+E.id,c,false)}}catch(e){console.warn(e)}
+ if(!F.querySelector(".tcard:not(.n7pop)")&&gone&&!all)F.insertAdjacentHTML("afterbegin",`<div class="empty n7e">친구의 새 소식은 다 봤어요.</div>`);
+ if(gone)F.insertAdjacentHTML("beforeend",`<button class="btn n7more" type="button" data-n7f="all" aria-expanded="${all}">${all?"지난 여운 접기":`지난 여운 보기 (${gone})`}</button>`);
+ if(pops.length){try{sfx("ok")}catch{}setTimeout(()=>{for(const e of pops)e.remove();if(!all&&F.isConnected&&!F.querySelector(".tcard")&&!F.querySelector(".n7e"))F.insertAdjacentHTML("afterbegin",`<div class="empty n7e">친구의 새 소식은 다 봤어요.</div>`)},matchMedia("(prefers-reduced-motion:reduce)").matches?0:460)}
+ saveV9()}
+const renderTaste272=renderTaste;renderTaste=function(){renderTaste272();try{dzFfApply()}catch(e){console.warn(e)}};
+$("tFeed").addEventListener("click",e=>{const b=e.target.closest("[data-n7f]");if(!b)return;DZ7.ffAll=DZ7.ffAll?0:1;renderTaste()});
 function dzFeedGo(sp,who){const s=slSpot(sp);if(!s)return false;const o=n7(),d=today10();o.ru[sp]=1;if(who){if(o.fd.d!==d){o.fd.d=d;o.fd.go={};o.fd.ok={}}(o.fd.go=o.fd.go||{})[who]=sp}saveV9();
  try{window.__T8.r1.closePanel()}catch{}openSheet(null);try{if(!cityMode){if(mapMode)setMapMode(false);setCity(true)}}catch(e){console.warn(e)}
  slGuide(sp);cCx=1e9;const k=slMk(s),z=slZone(s[2],s[3]),m=S.mp?Math.round(Math.hypot(k.mx-S.mp.x,k.my-S.mp.y)*10):0;slBanner(s[1],`${z[1]} · 걸어서 ${m}m`);sfx("open");return true}
@@ -5632,10 +5651,10 @@ $("inAct").addEventListener("click",e=>{const b=e.target.closest("[data-n7in]");
 const useFurn7=useFurn;useFurn=function(id){if(id==="svshelf"&&!placeIn){dzSvOpen(typeof insideOwner!=="undefined"?insideOwner:null);return}return useFurn7(id)};
 /* 공개 문서에 싣는 것: 기념품을 받은 곳의 이름표(친구가 내 선반을 본다) */
 function dzN7Pub(){return SL?{sv:dzSvOf(null).slice(0,40)}:{}}
-if(SL)setInterval(()=>{try{if(DZ7.fdStage){const h=document.querySelector("#r1Fb .n7h");if(!h||!h.offsetParent)dzFdCommit()}}catch(e){}},600);
+if(SL)setInterval(()=>{try{if(DZ7.fdStage){const h=document.querySelector("#r1Fb .n7h");if(!h||!h.offsetParent)dzFdCommit()}if(DZ7.ffStage&&!slEvFeedOn())dzFfCommit()}catch(e){}},600);
 function dzN7Tick(){if(!SL||!S.me.id||typeof ME==="undefined"||!ME)return;try{if(!DZ7.first){DZ7.first=1;dzSvSweep()}dzGbSub();dzGbDay();dzFeedBadge()}catch(e){console.warn(e)}}
 if(SL)setInterval(dzN7Tick,4000);
-Object.assign(window.__T8,{dzFdState,dzFdCommit,dzFdKey,DZ7,n7,SLSV,SLPOST,SLGB,dzLog,dzSvCheck,dzSvSweep,dzSvOpen,dzSvOf,dzSvPlace,dzGbDay,dzGbOpen,dzGbNew,dzGbLine,dzPostsOf,dzBoardOf,dzFeedList,dzFeedFirst,dzFeedGo,dzFeedSee,dzFeedCame,dzFeedBadge,dzTownFeed,dzCard7,dzCatAt,dzCatMeet,dzPplWant,dzPplFrame,dzN7Tick,dzN7Pub,dzYd,
+Object.assign(window.__T8,{dzFdState,dzFdCommit,dzFdKey,dzFfCommit,dzFfApply,DZ7,n7,SLSV,SLPOST,SLGB,dzLog,dzSvCheck,dzSvSweep,dzSvOpen,dzSvOf,dzSvPlace,dzGbDay,dzGbOpen,dzGbNew,dzGbLine,dzPostsOf,dzBoardOf,dzFeedList,dzFeedFirst,dzFeedGo,dzFeedSee,dzFeedCame,dzFeedBadge,dzTownFeed,dzCard7,dzCatAt,dzCatMeet,dzPplWant,dzPplFrame,dzN7Tick,dzN7Pub,dzYd,
  n7ppl:()=>DZ7.ppl.map(w=>{let sx=0,sy=0;try{const v=w.g.position.clone().project(ccam);sx=Math.round((v.x+1)/2*innerWidth);sy=Math.round((1-v.y)/2*innerHeight)}catch{}return{x:w.x,y:w.y,s:w.s,dir:w.dir,sx,sy,in:w.g.parent===CS}}),n7err:()=>[DZ7.pe&&String(DZ7.pe.stack||DZ7.pe),DZ7.ce&&String(DZ7.ce.stack||DZ7.ce)].filter(Boolean),n7room:()=>JSON.parse(JSON.stringify(ROOM)),n7inside:()=>({inside,owner:typeof insideOwner!=="undefined"?insideOwner:null}),enterHome,exitHome,visitHome,slStamp,slPick,slTurn,slCard,slMoveCheck,slMyHome,slGuest,hourNow:()=>hourF()%24,slSpotOf:id=>!!slSpot(id),cardOf:id=>slCard(NPCS.find(q=>q.id===id)),furnList:()=>FURN.map(f=>[f.id,f.shop?f.p|0:0]),stockOf:d=>dayStock(d).map(i=>i.p),thTail:k=>th(k).msgs.slice(-4).map(m=>m.text),isMutualFn:id=>isMutual(id),tasteN:()=>TC.length,slVisitsOf:id=>slVisits(sl().sp[id])});
 /* ---------- v27.1 내 모습 꾸미기 ----------
    도로시가 알려 준 것: 가입할 때 여자 인형만 만들어진다. 성별(남, 여, 대답하지 않음)을 고르게 하고, 정해진 여섯 인형 가운데 하나가 아니라 헤어, 얼굴, 피부색, 옷을 따로 고르게 할 것.
@@ -6648,7 +6667,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 13:58 올림");
+ ok("판",true,"12-09 14:03 올림");
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
