@@ -1954,7 +1954,7 @@ const TUNE={
   detour:10,                      /* 가는 길에서 이만큼까지 돌아가는 곳을 첫 도장 자리로 고른다 */
   tipSec:10,                      /* 이만큼 서 있으면 걷는 법을 한 번 알려 준다 */
   todaySec:4,                     /* 닿아서 인사한 뒤 오늘 판이 열리기까지 */
-  greetR:5,                       /* 산책을 고른 사람이 이만큼 가까이 오면 사치가 인사한다 */
+  greetR:5,walkOff:[.5,1.1],                       /* 산책을 고른 사람이 이만큼 가까이 오면 사치가 인사한다 */
   eveHour:18,                     /* 서울 시각 이때부터 저녁: 방명록의 한 줄 */
   giveUpMin:12                    /* 길 안내가 이만큼 이어지면 조용히 끝낸다 */
  },
@@ -7075,7 +7075,7 @@ Object.assign(window.__T8,{metric,slTurn,openThread,DZMT,dzMs,dzMsTurn,dzMsClose
      이 방문은 그 주민의 "하루 한 번 먼저 말 걸기"로 센다.
    - 방을 나서면 주민이 앞서 걸으며 자기 자리까지 간다. 가는 길의 물음표 장소 하나에서 첫 도장을 찍는다.
    - 닿으면 "내일 또 와요"라고 하고 오늘 판이 열린다. 그날 저녁(서울 시각 18시 뒤)에 방에 돌아오면 방명록에 한 줄이 있다.
-   - "그냥 산책"을 고르면 역 앞 거리에서 시작하고 사치가 먼저 인사한다.
+   - "그냥 산책"을 고르면 사치의 식당 앞 거리에서 시작하고 사치가 먼저 인사한다.
    - 이미 가입한 사람에게는 흐름을 보여 주지 않는다. 방에 선반만 생긴다. 수첩의 모으기 칸과 설정에서 다시 볼 수 있다.
    - 저장은 V9.fx 하나를 더했다: {s:단계, k:올린 갈래(song, book, film, walk), g:안내 주민, tt:올린 제목, kn:문을 두드렸나, sp:첫 도장을 찍을 곳, st:찍었나, met:만났나, ev:저녁의 한 줄, d0:시작한 날, re:다시 보기}
      단계: 1 선반 앞, 2 문 두드림, 3 대답을 기다림, 4 같이 가자고 함, 5 길 안내, 6 닿음, 7 저녁을 기다림, 8 산책(사치의 인사를 기다림), 9 끝.
@@ -7250,13 +7250,18 @@ cvCanGreet=function(now){const f=V9.fx;if(f&&f.s>=1&&f.s<=6)return false;return 
 const slStamp28=slStamp;
 slStamp=function(id,like){const r=slStamp28(id,like);try{const f=V9.fx;if(r!==false&&f&&f.s===5&&!f.st){f.st=1;saveV9();slGuide(null);dzFxT(()=>{const q=V9.fx;if(q&&q.s===5){DZFX.sayAt=Date.now();dzFxSay(q.g,DZFXL[q.g].stamped)}},1900)}}catch(e){console.warn(e)}return r};
 
-/* ---- 그냥 산책: 역 앞 거리에서 시작하고, 사치가 먼저 인사한다 ---- */
+/* ---- 그냥 산책: 사치의 식당 앞 거리에서 시작하고, 사치가 먼저 인사한다 ---- */
 function dzFxWalk(stay){const f=V9.fx;if(!f)return;for(const id of DZFX.tm)clearTimeout(id);DZFX.tm=[];DZFX.vis=null;f.k="walk";f.g=TUNE.first.skipGuide;V9.coach=0;V9.intro=1;dzFxStep(8);
  if(inside&&!insideOwner&&!placeIn)try{exitHome28()}catch(e){console.warn(e)}
- if(!stay){try{S.mp={x:IT.start[0],y:IT.start[1]};mpT=null;try{mpQ=[]}catch{}saveMp();cCx=1e9}catch(e){console.warn(e)}}}
+ if(!stay){try{const w=dzFxWalkAt();S.mp={x:w[0],y:w[1]};mpT=null;try{mpQ=[]}catch{}saveMp();cCx=1e9}catch(e){console.warn(e)}}}
+/* 산책을 고르면 서는 자리: 먼저 인사할 주민(사치)의 가게 앞 거리. 그곳을 못 찾으면 역 앞 */
+function dzFxWalkAt(){try{const T=TUNE.first,sp=slSpot(T.dest[T.skipGuide]);if(sp){const k=slMk(sp);let x=k.mx,y=k.my;
+  /* 사치가 가게 곁에 서 있으면 그 바로 앞에 선다(인사하는 사람이 화면에 보이게) */
+  try{const n=NPCS.find(q=>q.id===T.skipGuide),t=n&&cvTarget(n,slDi());if(t&&Math.hypot(t[0]-k.mx,t[1]-k.my)<8){x=t[0];y=t[1]}}catch{}
+  return[x+T.walkOff[0],y+T.walkOff[1]]}}catch(e){console.warn(e)}return[IT.start[0],IT.start[1]]}
 function dzFxGreet(id,line){const a=actors.find(x=>x.def.id===id),d=a&&a.def;if(!d)return false;const k="npc:"+id,t=th(k);try{cvFocus(id,true)}catch{}
  mapSay(a,line,8);t.msgs.push({id:msgId(),by:k,n:d.name,text:line,t:Date.now()});saveNpcChat(id);renderInbox();cwPush({c:"npc",who:d.name,text:line,key:k,near:true});try{cvShow(id,true)}catch{}return true}
-function dzFxHello(){const f=V9.fx;if(!f||f.s!==8)return false;const now=Date.now(),m=cvM(f.g);m.g=seoul().date;m.n=(m.n|0)+1;CV.greetLast=now;try{CV.greets.push(now)}catch{}f.met=1;dzFxStep(7);return dzFxGreet(f.g,DZFXL[f.g].hello)}
+function dzFxHello(){const f=V9.fx;if(!f||f.s!==8)return false;const now=Date.now(),m=cvM(f.g);m.g=seoul().date;m.n=(m.n|0)+1;CV.greetLast=now;try{CV.greets.push(now)}catch{}f.met=1;dzFxStep(7);try{v8Meet("npc:"+f.g)}catch(e){console.warn(e)}return dzFxGreet(f.g,DZFXL[f.g].hello)}
 function dzFxWalkTick(now){const f=V9.fx,q=cvQ(f.g);if(!q||q.cx==null||!S.mp||!cityMode||inside||mapMode)return;if(Math.hypot(q.cx-S.mp.x,q.cy-S.mp.y)>TUNE.first.greetR)return;
  /* 첫날의 인사는 곁에서 다른 두 주민이 이야기하는 중이어도 나온다(그 둘 가운데 하나가 사치일 때만 기다린다) */
  if(document.hidden||document.querySelector(".sheet.on")||document.body.classList.contains("r1p")||document.body.classList.contains("dzsub")||!$("phone").hidden)return;const g=$("gate");if(g&&!g.hidden)return;
@@ -7312,7 +7317,7 @@ dzIntroTick=function(){if(dzFxOld())return dzIntroTick28();if(!SL||V9.intro||!ME
 const dzIntroOpen28=dzIntroOpen;
 dzIntroOpen=function(){if(!SL||dzFxOld())return dzIntroOpen28();dzFxReplay()};
 if(SL)setInterval(()=>{try{dzFxTick()}catch(e){console.warn("fxTick",e)}},200);
-Object.assign(window.__T8,{DZFX,DZFXL,dzFxAuto,dzFxOn,dzFxBoot,dzFxEnter,dzFxShelf,dzFxPut,dzFxShelfPlace,dzFxKnock,dzFxInvite,dzFxLead,dzFxTick,dzFxAt,dzFxProj,dzFxSpot,dzFxDest,dzFxArrive,dzFxDone,dzFxWalk,dzFxHello,dzFxEvening,dzFxReplay,dzFxEnd,fx:()=>V9.fx,fxIn:()=>enterHome(null),fxOut:()=>exitHome(),fxRoom:()=>ROOM,fxQ:id=>{const q=cvQ(id);return q?{x:q.cx,y:q.cy}:null},fxMe:()=>inMe,fxSpot:id=>slSpot(id),fxIds:()=>cvQs().map(q=>q.n.id),fxTh:id=>th("npc:"+id).msgs,fxSl:()=>sl(),fxN7:()=>n7(),fxMet:()=>V8.met,fxGb:()=>dzGbOpen(null),fxNote:t=>openNote(t),fxStamp:id=>slStamp(id,true),fxStart:()=>IT.start,
+Object.assign(window.__T8,{DZFX,DZFXL,dzFxAuto,dzFxOn,dzFxBoot,dzFxEnter,dzFxShelf,dzFxPut,dzFxShelfPlace,dzFxKnock,dzFxInvite,dzFxLead,dzFxTick,dzFxAt,dzFxProj,dzFxSpot,dzFxDest,dzFxArrive,dzFxDone,dzFxWalk,dzFxHello,dzFxEvening,dzFxReplay,dzFxEnd,fx:()=>V9.fx,fxIn:()=>enterHome(null),fxOut:()=>exitHome(),fxRoom:()=>ROOM,fxQ:id=>{const q=cvQ(id);return q?{x:q.cx,y:q.cy}:null},fxMe:()=>inMe,fxSpot:id=>slSpot(id),fxIds:()=>cvQs().map(q=>q.n.id),fxTh:id=>th("npc:"+id).msgs,fxSl:()=>sl(),fxN7:()=>n7(),fxMet:()=>V8.met,fxGb:()=>dzGbOpen(null),fxNote:t=>openNote(t),fxStamp:id=>slStamp(id,true),fxStart:()=>dzFxWalkAt(),
  fxLines:()=>{const L=[];for(const g in DZFXL){const o=DZFXL[g];for(const k in o){const v=o[k];if(typeof v==="function"){for(const kk in DZFXK)L.push(v("푸른 밤",kk))}else if(Array.isArray(v))L.push(...v);else L.push(v)}}return L}});
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
@@ -7904,7 +7909,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 05:44 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 06:06 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
