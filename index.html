@@ -2245,10 +2245,16 @@ const msgId=()=>`${Date.now()}-${String(S.me.id||"me").replace(/[^\w-]/g,"").sli
 const dmPath=id=>`dm/${[S.me.id,id].sort().map(x=>String(x).replace(/[^\w-]/g,"")).join("_")}/m`;
 function threadPath(k){if(k==="ch")return S.gu?P("chat"):null;if(k.startsWith("dm:"))return dmPath(k.slice(3));if(k.startsWith("g:"))return`groups/${k.slice(2)}/m`;return null}
 function threadName(k){if(k==="ch")return`# ${GU_N[S.gu]||""} 골목`;if(k.startsWith("dm:"))return names[k.slice(3)]||"친구";if(k.startsWith("g:"))return GROUPS[k.slice(2)]?.name||"단톡";return NPCS.find(n=>"npc:"+n.id===k)?.name||""}
-const unread=k=>th(k).msgs.filter(m=>m.by!==myBy()&&m.t>(reads[k]||0)).length;
-function markRead(k){reads[k]=Date.now();lsSet("golmok.read",JSON.stringify(reads));renderInbox();
+/* 읽은 자리(v27.3, 도로시: "다시 들어가면 전에 다 본 연락까지 다시 보인다"): 읽은 시각은 기기에만 적혀 있어서 기기 저장이 비면 지난 쪽지가 모두 안 읽은 것으로 세어졌다.
+   이제 계정에서 되찾는다: 쪽지마다 서버에 적어 둔 내 읽음 문서(dm/짝/read/나)와 계정 저장의 V9.rd. 서버의 답이 오기 전에는 세지 않는다(잠깐 뜨는 가짜 숫자를 막는다) */
+const readAt=k=>{let v=reads[k]||0;try{v=Math.max(v,+(V9.rd&&V9.rd[k])||0)}catch{}return v};
+const unread=k=>{const t=th(k);if(k.startsWith("dm:")&&cap.db&&S.me.id&&!t.rdOk)return 0;const r=readAt(k);return t.msgs.filter(m=>m.by!==myBy()&&m.t>r).length};
+function readPull(k){const t=th(k);if(t.rdAsk||!k.startsWith("dm:")||!cap.db||!S.me.id)return;t.rdAsk=1;
+ const done=v=>{if(t.rdOk)return;t.rdOk=1;if(v>(reads[k]||0)){reads[k]=v;lsSet("golmok.read",JSON.stringify(reads))}try{renderInbox()}catch{}};
+ try{cap.db.doc(`${dmPath(k.slice(3)).slice(0,-2)}/read/${S.me.id.replace(/[^\w-]/g,"")}`).get().then(q=>done(q&&q.exists?+(q.data()||{}).t||0:0)).catch(()=>done(0))}catch{done(0)}setTimeout(()=>done(0),6000)}
+function markRead(k){reads[k]=Date.now();lsSet("golmok.read",JSON.stringify(reads));try{if(k.startsWith("dm:")){const o=V9.rd&&typeof V9.rd==="object"?V9.rd:(V9.rd={});o[k]=reads[k];const ks=Object.keys(o);if(ks.length>200)for(const x of ks.sort((a,b)=>o[a]-o[b]).slice(0,ks.length-200))delete o[x];saveV9()}}catch{}renderInbox();
  if(k.startsWith("dm:")&&cap.db&&S.me.id){const base=dmPath(k.slice(3)).slice(0,-2);cap.db.doc(`${base}/read/${S.me.id.replace(/[^\w-]/g,"")}`).set({t:Date.now()}).catch(()=>{})}}
-function sub(k){if(subs[k]||!cap.db)return;const path=threadPath(k);if(!path)return;let first=true;const seen=new Set();const gu=S.gu;
+function sub(k){if(subs[k]||!cap.db)return;const path=threadPath(k);if(!path)return;readPull(k);let first=true;const seen=new Set();const gu=S.gu;
  subs[k]=cap.db.collection(path).onSnapshot(q=>{if(k==="ch"&&S.gu!==gu)return;const list=cleanMsgs(q.docs);
   for(const m of list)if(!seen.has(m.id)){seen.add(m.id);if(!first&&m.by!==myBy()&&Date.now()-m.t<60000)onIncoming(k,m)}
   first=false;th(k).msgs=list;if(openKey===k){markRead(k);renderThread()}renderInbox()},()=>{})}
@@ -3002,9 +3008,9 @@ async function loadCloud(late){if(!cap.db||!S.me.id){cloudReady=true;return}let 
   if(d){
   if(Array.isArray(d.taste)){const ids=new Set(TC.map(c=>c.id));for(const c of d.taste)if(c&&c.id&&typeof c.t==="string"&&!ids.has(c.id))TC.push(c);TC.sort((a,b)=>(a.at||0)-(b.at||0));lsSet("golmok.taste",JSON.stringify(TC.slice(-300)))}
   if(d.v8&&typeof d.v8==="object"){for(const [k,m] of Object.entries(d.v8.met||{}))if(m&&(!V8.met[k]||(m.aff||0)>(V8.met[k].aff||0)))V8.met[k]=m;
-   for(const k of ["clue","ep","wins","inv","red","acts","wq"])V8[k]=Object.assign({},d.v8[k]||{},V8[k]||{});if(!V8.job&&d.v8.job)V8.job=d.v8.job;lsSet("golmok.v8",JSON.stringify(V8));
+   for(const k of ["clue","ep","wins","inv","red","acts","wq"])V8[k]=Object.assign({},d.v8[k]||{},V8[k]||{});if(!V8.job&&d.v8.job)V8.job=d.v8.job;if(d.v8.jobs&&typeof d.v8.jobs==="object"){const a=V8.jobs&&typeof V8.jobs==="object"?V8.jobs:(V8.jobs={});for(const [k,r] of Object.entries(d.v8.jobs))if(r&&(!a[k]||(r.n|0)>(a[k].n|0)))a[k]=r}lsSet("golmok.v8",JSON.stringify(V8));
    for(let i=SOON.length-1;i>=0;i--)if(V8.met[SOON[i].id])SOON.splice(i,1)}
-  if(d.v9&&typeof d.v9==="object"){V9.blk=[...new Set([...(V9.blk||[]),...(Array.isArray(d.v9.blk)?d.v9.blk:[])])];V9.coach=Math.max(V9.coach||0,+d.v9.coach||0);V9.mt=Object.assign({},d.v9.mt||{},V9.mt||{});V9.gseen=Object.assign({},d.v9.gseen||{},V9.gseen||{});if(d.v9.all)V9.all=1;if(d.v9.d0&&(!V9.d0||d.v9.d0<V9.d0))V9.d0=d.v9.d0;lsSet("golmok.v9",JSON.stringify(V9))}
+  if(d.v9&&typeof d.v9==="object"){V9.blk=[...new Set([...(V9.blk||[]),...(Array.isArray(d.v9.blk)?d.v9.blk:[])])];V9.coach=Math.max(V9.coach||0,+d.v9.coach||0);V9.mt=Object.assign({},d.v9.mt||{},V9.mt||{});V9.gseen=Object.assign({},d.v9.gseen||{},V9.gseen||{});if(d.v9.all)V9.all=1;{const a=V9.rd&&typeof V9.rd==="object"?V9.rd:(V9.rd={}),b=d.v9.rd&&typeof d.v9.rd==="object"?d.v9.rd:{};for(const k in b)if((+b[k]||0)>(+a[k]||0))a[k]=+b[k]}if(d.v9.d0&&(!V9.d0||d.v9.d0<V9.d0))V9.d0=d.v9.d0;lsSet("golmok.v9",JSON.stringify(V9))}
   if(!idCard()&&d.idcard&&typeof d.idcard==="object")lsSet("golmok.idcard",JSON.stringify(d.idcard));
   if(Array.isArray(d.rs)){RS=[...new Set([...RS,...d.rs.filter(x=>typeof x==="string")])];lsSet("golmok.rs",JSON.stringify(RS.slice(-300)))}
   if(!ME&&d.me&&typeof d.me.name==="string"&&d.me.name.trim().length>=2){ME={name:d.me.name.trim().slice(0,10),g:d.me.g||"n",look:cleanLook(d.me.look||{})};lsSet("golmok.me",JSON.stringify(ME));applyMe();V9.coach=Math.max(V9.coach,9)}
@@ -6618,7 +6624,7 @@ if(SL){
   else if(k.startsWith("take:")){if(dzJobTake(k.slice(5))){renderNote();try{$("shNote").scrollTop=0;$("nBody").scrollTop=0}catch{}}}});
  /* 나 화면의 단추 */
  document.addEventListener("click",e=>{const T=e.target;if(!T||!T.closest||!T.closest('[data-r1="sljob"]'))return;e.stopPropagation();try{window.__T8.r1.closePanel()}catch{}openNote("job")},true)}
-try{Object.assign(window.__T8,{DZJOB,DZJRN,DZJ,dzJobAct,dzJobRank,dzJobCheck,dzJobTake,dzJobWork,dzJobCan,dzJobHtml,dzJobHello,dzJobTick,dzJobLv,dzJobPay,dzJobDay,dzJobWho,jobStamp:(id,l)=>slStamp(id,l),jobTaste:(...a)=>addTaste(...a),jobErr:()=>String(DZJ.e||"")})}catch{}
+try{Object.assign(window.__T8,{DZJOB,DZJRN,DZJ,dzJobAct,dzJobRank,dzJobCheck,dzJobTake,dzJobWork,dzJobCan,dzJobHtml,dzJobHello,dzJobTick,dzJobLv,dzJobPay,dzJobDay,dzJobWho,jobStamp:(id,l)=>slStamp(id,l),jobTaste:(...a)=>addTaste(...a),jobErr:()=>String(DZJ.e||""),unreadOf:k=>unread(k),markReadOf:k=>markRead(k),v9rd:()=>Object.assign({},V9.rd||{})})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -7209,7 +7215,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 16:49 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 16:55 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
