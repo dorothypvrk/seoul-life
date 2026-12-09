@@ -3061,7 +3061,7 @@ $("inPick").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pk
 function feedExtra(){let h="";try{h+=slEvFeed()}catch(e){console.warn(e)}try{const met=SL?[]:HMS.filter(n=>V8.met[n.id]),day=seoul().date;const r=[...met].sort((a,b)=>hash(day+a.id)-hash(day+b.id)).slice(0,3);
   for(const n of r){const i=hash(day+"b"+n.id)%3;h+=`<div class="tcard"><span class="ti">${["🎧","📖","🎬"][i]}</span><div><b>${esc(n.box[i])}</b><div class="note">${esc(n.name)} · ${esc(n.role)}의 오늘</div><button class="btn" data-nbox="${n.id}:${i}">내 여운에 담기</button></div></div>`}
   const acts=[];for(const [pid,pl] of Object.entries(S.players||{})){if(pid===S.me.id||isBlk(pid)||!Array.isArray(pl?.acts))continue;for(const a of pl.acts.slice(-2))if(a&&typeof a.t==="string")acts.push({pid,nm:String(pl.name||"이웃").slice(0,10),t:clean(a.t).slice(0,60),at:+a.at||0})}
-  acts.sort((a,b)=>b.at-a.at);for(const a of acts.slice(0,8))h+=`<div class="tcard"><span class="ti">${SL?ic("home",22):"🏠"}</span><div><b>${esc(a.nm)}</b><div class="note">${esc(a.t)} · ${ago(a.at)}</div><button class="btn" data-fprof="${esc(a.pid)}">주민증</button>${isMutual(a.pid)?` <button class="btn" data-fhome="${esc(a.pid)}">집에 가 보기</button>`:""}</div></div>`}catch(e){}return h}
+  acts.sort((a,b)=>b.at-a.at);for(const a of acts.slice(0,8))h+=`<div class="tcard" data-act="${esc(String(a.pid)+":"+a.at)}"><span class="ti">${SL?ic("home",22):"🏠"}</span><div><b>${esc(a.nm)}</b><div class="note">${esc(a.t)} · ${ago(a.at)}</div><button class="btn" data-fprof="${esc(a.pid)}">주민증</button>${isMutual(a.pid)?` <button class="btn" data-fhome="${esc(a.pid)}">집에 가 보기</button>`:""}</div></div>`}catch(e){}return h}
 function feedClick(e){const b=e.target.closest("[data-nbox],[data-fprof],[data-fhome],[data-evgo]");if(!b)return false;const d=b.dataset;if(d.evgo){slEvGo(d.evgo);return true}
  if(d.nbox){const [id,i]=d.nbox.split(":"),n=HMS.find(x=>x.id===id);if(n){addTaste(["song","book","film"][+i],n.box[+i],`${n.name}의 추천`,null,true,true);toast(`${n.name}의 취향을 내 여운에 담았어요`);renderTaste()}}
  else if(d.fprof)openProfile(d.fprof);else if(d.fhome){openSheet(null);visitHome(d.fhome)}return true}
@@ -5667,6 +5667,8 @@ function dzFfApply(){const F=$("tFeed");if(!F||!SL)return;const fk=dzFfMap(),all
   /* 오른쪽의 확인 단추: 누르면 그 자리에서 뿅 사라진다(도로시: "친구들 거 우측에 체크 눌러서 확인하면 없어지게") */
   if(!c.querySelector(".n7ck")){c.classList.add("n7has");c.insertAdjacentHTML("beforeend",`<button class="n7ck" type="button" data-n7f="ok" data-fk="${esc(id)}" aria-label="확인했어요. 이 소식 지우기">${ic("check",20)}</button>`)}};
  for(const b of [...F.querySelectorAll("[data-rs]")])each("t:"+b.dataset.rs,b.closest(".tcard"),RS.includes(b.dataset.rs));
+ /* 친구가 한 일(벽에 붙였어요, 발견했어요)에도 확인 단추를 단다(도로시: "이런 것도 체크하면 사라지게") */
+ for(const c of [...F.querySelectorAll(".tcard[data-act]")])each("a:"+c.dataset.act,c,false);
  try{const ev={};for(const E of slEvPosts())ev[E.id]=E;for(const c of [...F.querySelectorAll(".slEvC[data-ev]")]){const E=ev[c.dataset.ev];if(E&&!E.open)each("e:"+E.id,c,false)}}catch(e){console.warn(e)}
  if(!F.querySelector(".tcard:not(.n7pop)")&&gone&&!all)F.insertAdjacentHTML("afterbegin",`<div class="empty n7e">친구의 새 소식은 다 봤어요.</div>`);
  if(gone)F.insertAdjacentHTML("beforeend",`<button class="btn n7more" type="button" data-n7f="all" aria-expanded="${all}">${all?"지난 여운 접기":`지난 여운 보기 (${gone})`}</button>`);
@@ -6269,14 +6271,27 @@ const DZRF={kills:0,chat:0};
 function dzRoomSongOn(){try{return !!gen||(playing&&!audio.paused)}catch{return false}}
 function dzRoomSongStop(why){let was=false;try{was=dzRoomSongOn()}catch{}try{audio.pause()}catch{}try{stopGen()}catch{}try{playing=false;homeGen=false}catch{}try{$("bPlay").textContent="재생"}catch{}
  if(was){DZRF.kills++;DZRF.why=why||"";try{if(dzMusicCan())dzMusicPlay()}catch{}}return was}
+/* 지금 있는 방의 턴테이블에 걸린 곡 제목 */
+function dzRoomSongTitle(){try{return String(dzRoomTaste(insideOwner||"").song||"").trim()}catch{return ""}}
+/* 곡 제목에서 뽑는 소리의 꼴: 같은 제목은 늘 같은 소리, 다른 제목은 다른 소리 */
+function dzRoomTune(title){const h=hash("tune:"+title),SC=[[0,3,5,7,10,12,15],[0,2,4,7,9,12,14],[0,2,3,7,9,12,14],[0,4,5,7,11,12,16],[0,3,7,8,10,12,15],[0,2,5,7,9,12,17]],R=[174.6,196,220,246.9,261.6,293.7],
+ a=h%SC.length,b=(h>>>3)%R.length,c=(h>>>6)%6,d=(h>>>9)%5,e=(h>>>12)%4,f=(h>>>15)%3,g=(h>>>17)%3,r=(h>>>19)%4;
+ return{sc:SC[a],root:R[b],ms:300+c*45,st:[5,3,4,2,6][d],dr:[7,5,9,4][e],wave:["triangle","sine","triangle"][f],v2:[.5,2,1.5][g],dec:[1.4,1,1.8][f],lp:[1800,2400,1500][g],rest:[0,4,8,6][r],key:[a,b,c,d,e,f,g,r].join("")}}
 function dzRoomSongVol(){try{const v=dzVolGet("bgm")/100;if(!dzVolFixed())audio.volume=Math.min(1,v*1.2);if(gen)gen.out.gain.value=v*.42}catch{}}
 if(SL){
- const startGen273=startGen;startGen=function(){try{if(gen)stopGen()}catch{}startGen273();dzRoomSongVol();try{if(DZM.a&&DZM.playing)DZM.a.pause()}catch{}};
+ /* 턴테이블의 소리(도로시: "바이닐을 노래 바꿔도 계속 같은 음악이 나와"): 예전에는 어떤 곡을 걸어도 같은 멜로디 하나였다.
+    실제 음원은 틀 수 없으므로(권리), 곡 제목에서 조, 음계, 빠르기, 가락의 걸음을 뽑아 곡마다 다른 오르골 소리를 낸다. 곡을 바꾸면 바로 바뀐다. 진짜 곡은 "듣기" 링크로 듣는다 */
+ const startGen273=startGen;startGen=function(){try{if(gen)stopGen()}catch{}let title="";try{title=dzRoomSongTitle()}catch{}
+  if(!title){startGen273();try{gen.title="";gen.key="0"}catch{}}
+  else{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();const ac=actx,K=dzRoomTune(title),out=ac.createGain(),lp=ac.createBiquadFilter();out.gain.value=.2;lp.type="lowpass";lp.frequency.value=K.lp;out.connect(lp).connect(ac.destination);
+   let step=0;const tick=()=>{const t=ac.currentTime,n=K.sc[(step*K.st+Math.floor(step/K.dr))%K.sc.length],rest=K.rest&&step%K.rest===K.rest-1;if(!rest)for(const [mul,g0] of [[1,.22],[K.v2,.11]]){const o=ac.createOscillator(),g=ac.createGain();o.type=K.wave;o.frequency.value=K.root*Math.pow(2,n/12)*mul;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(g0,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+K.dec);o.connect(g).connect(out);o.start(t);o.stop(t+K.dec+.1)}step++};
+   tick();gen={iv:setInterval(tick,K.ms),out,title,key:K.key}}
+  dzRoomSongVol();try{if(DZM.a&&DZM.playing)DZM.a.pause()}catch{}};
  const exitHome273=exitHome;exitHome=function(){exitHome273();dzRoomSongStop("exit")};
  const dzMusicCan273=dzMusicCan;dzMusicCan=function(){return dzMusicCan273()&&!(inside&&dzRoomSongOn())};
  const dzVolApply273=dzVolApply;dzVolApply=function(){dzVolApply273();dzRoomSongVol()};
- setInterval(()=>{try{if(!inside&&dzRoomSongOn())dzRoomSongStop("guard")}catch(e){}},1000)}
-try{Object.assign(window.__T8,{DZRF,dzRoomSongOn,dzRoomSongStop,roomSong:()=>({gen:!!gen,playing,paused:audio.paused,homeGen,inside}),startGen:()=>startGen(),exitHome:()=>exitHome(),travelOut:()=>{inside=false;insideOwner=null;leaveHome();$("inside").hidden=true}})}catch{}
+ setInterval(()=>{try{if(!inside&&dzRoomSongOn())dzRoomSongStop("guard");/* 방에 있는 동안 곡을 바꾸면 소리도 바뀐다 */else if(inside&&gen&&gen.title!==undefined&&gen.title!==dzRoomSongTitle())startGen()}catch(e){}},1000)}
+try{Object.assign(window.__T8,{DZRF,dzRoomSongOn,dzRoomSongStop,roomSong:()=>({gen:!!gen,playing,paused:audio.paused,homeGen,inside,title:gen?gen.title:null,key:gen?gen.key:null,ms:gen?1:0}),dzRoomTune,dzRoomSongTitle,startGen:()=>startGen(),exitHome:()=>exitHome(),travelOut:()=>{inside=false;insideOwner=null;leaveHome();$("inside").hidden=true}})}catch{}
 /* "밖으로" 단추는 예전 exitHome을 직접 물고 있었다. 지금의 exitHome을 부르게 다시 건다 */
 if(SL)try{$("bOut").onclick=()=>exitHome()}catch(e){}
 /* 2) 방의 단추 접기와 대화창(도로시: "듣는 곡, 꽂힌 책, 붙은 포스터 등등 이것들 UI가 불편하니까 얘네도 버튼으로 해서 접었다 피게", "채팅이 불편하고 업데이트가 잘 안된다. UI들이 겹쳐")
@@ -7051,7 +7066,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 16:27 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-09 16:32 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
