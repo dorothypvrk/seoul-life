@@ -5203,7 +5203,7 @@ function dzMusicNow(){return DZM.list.length?DZM.list[DZM.i%DZM.list.length]:nul
 function dzMusicEl(){if(DZM.a)return DZM.a;const a=DZM.a=new Audio();a.preload="auto";a.volume=.5;
  a.addEventListener("ended",()=>{DZM.err=0;dzMusicNext()});
  a.addEventListener("error",()=>{if(!a.getAttribute("src"))return;DZM.playing=false;DZM.err++;DZM.last="error";if(DZM.err<=DZM.list.length)dzMusicNext();else dzMusicUi()});
- a.addEventListener("playing",()=>{DZM.playing=true;DZM.err=0;dzMusicUi();if(!V9.bgmTip){V9.bgmTip=1;try{saveV9()}catch{}toast("동네 음악이 나와요. 오른쪽 위의 음악 띠를 누르면 내 화면에서만 꺼져요")}});a.addEventListener("pause",()=>{DZM.playing=false;dzMusicUi()});return a}
+ a.addEventListener("playing",()=>{DZM.playing=true;DZM.err=0;dzMusicUi();if(!V9.bgmTip){V9.bgmTip=1;try{saveV9()}catch{}toast("동네 음악이 나와요. 오른쪽 위의 음악 띠를 누르면 소리 크기를 고르거나 끌 수 있어요")}});a.addEventListener("pause",()=>{DZM.playing=false;dzMusicUi()});return a}
 /* 지금 곡의 파일을 미리 걸어 둔다. 아이폰은 누른 바로 그 순간에 틀어야 해서, 누르기 전에 받아 둔다 */
 function dzMusicPrep(){const t=dzMusicNow();if(!t||!dzMusicCan()||DZM.cur===t.id)return Promise.resolve();if(DZM.busy)return DZM.pp;const a=dzMusicEl();DZM.busy=true;
  return DZM.pp=(async()=>{try{const u=await blobSrc(t.id);if(dzMusicNow()?.id===t.id&&u){DZM.cur=t.id;a.src=u}}catch(e){DZM.last=String(e&&e.message||e).slice(0,60)}finally{DZM.busy=false}})()}
@@ -6088,32 +6088,50 @@ try{Object.assign(window.__T8,{dzSideSet,dzSideOn})}catch{}
 /* ---------- v27.3 소리 크기: 효과음과 동네 음악의 크기를 각자 고른다 ----------
    도로시의 요청(2026-12-09): 소리들의 크기를 조절할 수 있게(내 마음대로 맞출 수 있게) 할 것.
    - 설정의 "효과음" 줄 아래에 손잡이 둘: 효과음 크기, 음악 크기. 0부터 100까지, 가운데(50)가 처음 크기다.
+   - 오른쪽 위의 음악 띠를 누르면 "소리" 창이 바로 뜬다(음악 켜고 끄기, 음악 크기, 효과음 크기). 전에는 띠를 누르면 음악이 꺼지기만 했고, 크기는 설정 안쪽에만 있어 찾기 어려웠다(도로시: "볼륨 조절이 안돼").
    - 사람마다 따로다: 개인 저장(V9.vol)에 적혀 계정을 따라다니고, 기기에도 적어 둔다(golmok.vol). 다른 이웃의 소리에는 닿지 않는다.
    - 효과음은 sfxOut 하나를 거쳐 나가므로 그 손잡이만 돌린다(50이 예전 크기, 100은 두 배).
-   - 음악은 audio.volume으로 맞춘다(50이 예전 크기). 아이폰은 이 값을 바꾸지 못하게 해 두어서, 그런 기기에서만 소리를 오디오 맥락의 손잡이로 돌려 보낸다. */
+   - 음악은 audio.volume으로 맞춘다(50이 예전 크기). 아이폰과 아이패드는 이 값을 무시해서(실제 소리가 그대로다), 그런 기기에서는 음악을 오디오 맥락의 손잡이로 돌려 보낸다(그 기기의 처음 크기는 100). */
 const DZV={d:{fx:50,bgm:50},node:null,fixed:null,t:0};
 function dzVolAll(){try{if(V9.vol&&typeof V9.vol==="object")return V9.vol}catch{}try{const o=JSON.parse(lsGet("golmok.vol")||"null");if(o&&typeof o==="object")return o}catch{}return {}}
-function dzVolGet(k){const v=dzVolAll()[k];return typeof v==="number"&&isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):DZV.d[k]}
-function dzVolSet(k,v,save){if(!(k in DZV.d))return;const o=Object.assign({},dzVolAll());o[k]=Math.max(0,Math.min(100,Math.round(+v||0)));o.fx=typeof o.fx==="number"?o.fx:DZV.d.fx;o.bgm=typeof o.bgm==="number"?o.bgm:DZV.d.bgm;
+/* 음악의 처음 크기: 보통 기기는 50(예전 그대로 절반), 음량을 못 바꾸는 기기(아이폰 계열)는 100(예전 그대로 파일 크기) */
+function dzVolDef(k){return k==="bgm"&&dzVolFixed()?100:DZV.d[k]}
+function dzVolGet(k){const v=dzVolAll()[k];return typeof v==="number"&&isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):dzVolDef(k)}
+function dzVolSet(k,v,save){if(!(k in DZV.d))return;const o=Object.assign({},dzVolAll());o[k]=Math.max(0,Math.min(100,Math.round(+v||0)));o.fx=typeof o.fx==="number"?o.fx:dzVolDef("fx");o.bgm=typeof o.bgm==="number"?o.bgm:dzVolDef("bgm");
  try{V9.vol={fx:o.fx,bgm:o.bgm}}catch{}dzVolApply();if(save!==false){try{lsSet("golmok.vol",JSON.stringify({fx:o.fx,bgm:o.bgm}))}catch{}try{saveV9()}catch{}}}
-/* 이 기기가 audio.volume을 바꾸게 두는지(아이폰은 늘 1로 돌려준다) */
-function dzVolFixed(){if(DZV.fixed!==null)return DZV.fixed;try{const t=new Audio();t.volume=.5;DZV.fixed=Math.abs(t.volume-.5)>.01}catch{DZV.fixed=false}return DZV.fixed}
-function dzVolRoute(a,v){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!DZV.node){if(v===.5)return;const ac=SFX.ac||(SFX.ac=new AC()),s=ac.createMediaElementSource(a),g=ac.createGain();s.connect(g);g.connect(ac.destination);DZV.node=g}
-  DZV.node.gain.value=Math.min(1.5,v*2);const ac=DZV.node.context;if(ac.state==="suspended")ac.resume()}catch(e){console.warn(e)}}
+/* 이 기기가 audio.volume을 무시하는지. 아이폰과 아이패드는 그 값을 받아 주는 척만 하는 판도 있어서(읽으면 넣은 값이 돌아온다), 기기 이름으로도 가린다 */
+function dzVolIos(){try{const u=navigator.userAgent||"";return /iPad|iPhone|iPod/.test(u)||(/Macintosh/.test(u)&&(navigator.maxTouchPoints|0)>1)}catch{return false}}
+function dzVolFixed(){if(DZV.fixed!==null)return DZV.fixed;let f=dzVolIos();if(!f)try{const t=new Audio();t.volume=.5;f=Math.abs(t.volume-.5)>.01}catch{}return DZV.fixed=f}
+/* 그런 기기에서는 음악을 오디오 맥락의 손잡이로 돌려 보낸다. 손잡이 값이 곧 크기다(100이면 파일 그대로).
+   다른 곳에서 온 파일(같은 곳도 blob도 아닌 주소)은 돌려 보내면 소리가 사라지므로 손대지 않는다(DZV.why에 까닭을 적는다) */
+function dzVolSrcOk(a){try{const u=a.currentSrc||a.getAttribute("src")||"";if(!u)return null;if(/^(blob:|data:)/.test(u))return true;return new URL(u,location.href).origin===location.origin}catch{return false}}
+function dzVolRoute(a,v){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC){DZV.why="no-ctx";return}
+  if(!DZV.node){if(v===1){DZV.why="full";return}const okSrc=dzVolSrcOk(a);if(okSrc===null){DZV.why="no-src";return}if(!okSrc){DZV.why="cross";return}
+   try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch{}
+   const ac=SFX.ac||(SFX.ac=new AC()),s=ac.createMediaElementSource(a),g=ac.createGain();s.connect(g);g.connect(ac.destination);DZV.node=g;DZV.why="routed"}
+  DZV.node.gain.value=Math.max(0,Math.min(1,v));const ac=DZV.node.context;if(ac.state!=="running")ac.resume()}catch(e){DZV.why="err:"+String(e&&e.message||e).slice(0,40);console.warn(e)}}
 function dzVolApply(){const fx=dzVolGet("fx")/50,bg=dzVolGet("bgm")/100;SFX.v=fx;if(SFX.out)try{SFX.out.gain.value=fx}catch{}
- const a=DZM.a;if(a){if(dzVolFixed())dzVolRoute(a,bg);else try{a.volume=bg}catch{}}}
-const dzMusicEl273=dzMusicEl;dzMusicEl=function(){const had=!!DZM.a,a=dzMusicEl273();if(!had)try{dzVolApply()}catch(e){console.warn(e)}return a};
-/* 설정 화면의 손잡이 둘 */
-function dzVolRows(){const B=$("cellBody"),r=B&&B.querySelector('[data-slset="snd"]');if(!r||B.querySelector(".dzvol"))return;const off=sl().snd===0,
-  row=(k,t)=>`<div class="dzvol${off?" off":""}"><label for="dzVol_${k}">${t}</label><input type="range" id="dzVol_${k}" data-dzvol="${k}" min="0" max="100" step="5" value="${dzVolGet(k)}"${off?" disabled":""} aria-valuetext="${dzVolGet(k)}"><output for="dzVol_${k}">${dzVolGet(k)}</output></div>`;
- r.insertAdjacentHTML("afterend",`${row("fx","효과음 크기")}${row("bgm","음악 크기")}<p class="note dzvoln">${off?"효과음을 켜면 크기를 고를 수 있어요. 효과음을 끄면 음악도 함께 꺼져요.":"가운데(50)가 처음 크기예요. 내 화면에서만 바뀌어요."}</p>`);
- B.querySelectorAll("[data-dzvol]").forEach(i=>{const k=i.dataset.dzvol,o=i.parentNode.querySelector("output");
+ const a=DZM.a;if(a){if(dzVolFixed())dzVolRoute(a,bg);else{try{a.volume=bg}catch{}DZV.why="volume"}}}
+/* 점검 화면의 "소리" 줄: 이 기기에서 소리 크기가 어느 길로 맞춰지는지(도로시가 붙여 주면 바로 알 수 있게) */
+function dzVolDiag(){try{const a=DZM.a,n=DZV.node;return `효과음 ${dzVolGet("fx")} · 음악 ${dzVolGet("bgm")} · 효과음 손잡이 ${SFX.out?(+SFX.out.gain.value).toFixed(2):"아직 없음"}${SFX.ac?"("+SFX.ac.state+")":""} · 음악 길: ${n?"오디오 손잡이 "+(+n.gain.value).toFixed(2)+"("+n.context.state+")":a?"기기 음량 "+(+a.volume).toFixed(2):"음악 없음"} · 음량 고정 기기: ${dzVolFixed()?"예":"아니오"}${DZV.why?" · "+DZV.why:""}`}catch(e){return "알 수 없음"}}
+const dzMusicEl273=dzMusicEl;dzMusicEl=function(){const had=!!DZM.a,a=dzMusicEl273();if(!had)try{dzVolApply();for(const ev of ["playing","loadeddata"])a.addEventListener(ev,()=>{try{dzVolApply()}catch(e){}})}catch(e){console.warn(e)}return a};
+/* 손잡이 한 줄과 그 움직임(설정과 소리 창이 같이 쓴다) */
+function dzVolRow(k,t,off){const v=dzVolGet(k);return `<div class="dzvol${off?" off":""}"><label for="dzVol_${k}">${t}</label><input type="range" id="dzVol_${k}" data-dzvol="${k}" min="0" max="100" step="5" value="${v}"${off?" disabled":""} aria-valuetext="${v}"><output for="dzVol_${k}">${v}</output></div>`}
+function dzVolBind(B){B.querySelectorAll("[data-dzvol]").forEach(i=>{if(i.dataset.b)return;i.dataset.b="1";const k=i.dataset.dzvol,o=i.parentNode.querySelector("output");
   i.addEventListener("input",()=>{o.textContent=i.value;i.setAttribute("aria-valuetext",i.value);dzVolSet(k,+i.value,false)});
   i.addEventListener("change",()=>{dzVolSet(k,+i.value,true);if(k==="fx"&&Date.now()-DZV.t>250){DZV.t=Date.now();sfx("coin")}});
   i.addEventListener("click",e=>e.stopPropagation())})}
+/* 설정 화면의 손잡이 둘 */
+function dzVolRows(){const B=$("cellBody"),r=B&&B.querySelector('[data-slset="snd"]');if(!r||B.querySelector(".dzvol"))return;const off=sl().snd===0;
+ r.insertAdjacentHTML("afterend",`${dzVolRow("fx","효과음 크기",off)}${dzVolRow("bgm","음악 크기",off)}<p class="note dzvoln">${off?"효과음을 켜면 크기를 고를 수 있어요. 효과음을 끄면 음악도 함께 꺼져요.":`처음 크기는 효과음 50, 음악 ${dzVolDef("bgm")}이에요. 내 화면에서만 바뀌어요. 오른쪽 위의 음악 띠를 눌러도 고를 수 있어요.`}</p>`);dzVolBind(B)}
+/* 소리 창: 오른쪽 위의 음악 띠를 누르면 바로 뜬다(음악 켜고 끄기, 음악 크기, 효과음 크기). 설정까지 들어가지 않아도 된다 */
+function dzVolSheet(){const t=dzMusicNow(),moff=dzMusOff();sfx("open");
+ cvSheet("소리","내 화면에서만 바뀌어요",`${t?`<button class="slRow${moff?"":" done"}" data-dzv="bgm" aria-pressed="${moff?"false":"true"}"><i>${moff?"":ic("check",16)}</i><span><b>동네 음악</b><small>${esc(t.t)}</small></span><em>${moff?"끔":"켬"}</em></button>`:""}${dzVolRow("bgm","음악 크기",moff)}${dzVolRow("fx","효과음 크기",false)}<p class="note dzvoln">손잡이를 좌우로 끌어 주세요. 처음 크기는 효과음 50, 음악 ${dzVolDef("bgm")}이고 0이면 들리지 않아요. 고른 크기는 다음에 들어와도 그대로예요.</p>`);
+ const B=$("cellBody");dzVolBind(B);B.onclick=e=>{const b=e.target.closest("[data-dzv]");if(!b)return;dzMusicToggle();dzVolSheet()}}
+const dzMusicUi273=dzMusicUi;dzMusicUi=function(){dzMusicUi273();try{const b=$("dzMus");if(!b||b.hidden)return;if(!b.dataset.v){b.dataset.v="1";b.onclick=()=>dzVolSheet()}const t=dzMusicNow();b.setAttribute("aria-label",`소리 크기 고르기, ${dzMusOff()?"음악 꺼짐":"지금 곡 "+(t?t.t:"")}`);b.removeAttribute("aria-pressed");b.setAttribute("aria-haspopup","dialog")}catch(e){console.warn(e)}};
 const slSet273=slSet;slSet=function(){slSet273();try{dzVolRows()}catch(e){console.warn(e)}};
-if(SL){setTimeout(()=>{try{dzVolApply()}catch(e){}},0);document.addEventListener("pointerdown",()=>{try{if(DZV.node&&DZV.node.context.state==="suspended")DZV.node.context.resume()}catch{}},true)}
-try{Object.assign(window.__T8,{DZV,dzVolGet,dzVolSet,dzVolApply,dzVolRows,dzVolFixed,dzVolRoute,SFX,slSet,dzMusicEl})}catch{}
+if(SL){setTimeout(()=>{try{dzVolApply()}catch(e){}},0);document.addEventListener("pointerdown",()=>{try{if(DZV.node&&DZV.node.context.state!=="running")DZV.node.context.resume()}catch{}},true)}
+try{Object.assign(window.__T8,{DZV,dzVolGet,dzVolSet,dzVolApply,dzVolRows,dzVolFixed,dzVolRoute,dzVolSheet,dzVolDiag,dzVolDef,dzVolIos,dzMusicUi,SFX,slSet,dzMusicEl,sfxPlay:k=>sfx(k)})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -6704,7 +6722,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-09 14:22 올림");
+ ok("판",true,"12-09 14:42 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
