@@ -7036,7 +7036,9 @@ function dzMsOpen(){if(!DZB.op)return false;sfx("open");cvSheet("접속 지표",
   B.innerHTML=`<ul class="dzmtS" id="dzMtSum">${dzMsSum(rows).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p class="note">첫 판은 처음 들어와서 화면을 ${TUNE.metric.firstGapMin}분 넘게 비우기 전까지예요. 이 표가 생기기 전에 가입한 사람의 첫 판은 "모름"으로 나와요. 대화 한 번은 같은 주민과 ${TUNE.metric.talkGapMin}분 안에 이어 나눈 말이에요.</p><div class="row"><button class="btn pri dzib" data-dzmt="copy">${ic("copy",18)}표 복사</button><button class="btn dzib" data-dzmt="file">${ic("note",18)}파일로 받기</button></div><div class="dzmtW" tabindex="0" role="region" aria-label="접속 지표 표"><table class="dzmt" id="dzMtT"><thead><tr>${DZMTH.map(h=>`<th scope="col">${h[1]}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(x=>`<tr>${DZMTH.map((h,i)=>i?`<td>${esc(dzMsCell(x,h[0]))}</td>`:`<th scope="row">${esc(x.nick)}</th>`).join("")}</tr>`).join(""):`<tr><td colspan="${DZMTH.length}">아직 들어온 사람이 없어요.</td></tr>`}</tbody></table></div><textarea class="dzmtX" id="dzMtX" readonly hidden aria-label="복사할 표"></textarea>`;
   B.onclick=e=>{const b=e.target.closest("[data-dzmt]");if(!b)return;const k=b.dataset.dzmt,show=()=>{const x=$("dzMtX");x.hidden=false;x.value=dzMsText(rows,"\t");try{x.focus();x.select()}catch{}toast("복사가 막혀 있어요 · 아래 칸의 글을 길게 눌러 복사해 주세요")};
    if(k==="copy"){try{navigator.clipboard.writeText(dzMsText(rows,"\t")).then(()=>toast("표를 복사했어요 · 표 프로그램에 붙여 넣으세요"),show)}catch{show()}return}
-   if(k==="file"){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+dzMsText(rows,",")],{type:"text/csv;charset=utf-8"}));a.download=`metrics_${dzMsDay(now)}.csv`;document.body.append(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(a.href);a.remove()}catch{}},800);toast("파일로 받았어요 · 받지 못했으면 표 복사를 눌러 주세요")}catch{show()}}}})
+   if(k==="file"){/* Claude 안의 판은 파일을 내려받게 해 주지 않는다: 누르면 아무 일도 없으므로, 같은 글(쉼표로 나눈 표)을 아래 칸에 보여 준다 */
+    if(!dzOut()){const x=$("dzMtX");x.hidden=false;x.value=dzMsText(rows,",");try{x.focus();x.select()}catch{}toast("이 화면에서는 파일로 받을 수 없어요 · 아래 칸의 글을 복사해 주세요");return}
+    try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+dzMsText(rows,",")],{type:"text/csv;charset=utf-8"}));a.download=`metrics_${dzMsDay(now)}.csv`;document.body.append(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(a.href);a.remove()}catch{}},800);toast("파일로 받았어요 · 받지 못했으면 표 복사를 눌러 주세요")}catch{show()}}}})
  return true}
 /* 설정의 운영자 줄에 얹는다 */
 const dzLiveRows275=dzLiveRows;
@@ -7634,7 +7636,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 02:19 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 02:27 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
