@@ -1089,9 +1089,10 @@ body.sl #fdCv,body.sl #fdCv+.note{display:none!important}
 #dzGu.far .dzpin:not(.me):not(.home):not(.fr){display:none}
 #dzGu.mid .dzpin.fac b,#dzGu.mid .dzpin.q{display:none}
 .dzmz{display:flex;gap:6px;margin:0 0 8px}
-.dzmz button{flex:1;min-height:44px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--gr);color:var(--ink);font:800 13px/1 var(--ff);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.dzmz button{flex:1;min-height:44px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--gr);color:var(--ink);font:800 13px/1 var(--ff);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .dzmz button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--g)}
 .dzmz button.me{color:var(--blue)}
+@media(max-width:340px){.dzmz{gap:4px}.dzmz button{font-size:12px;padding:0 2px;gap:2px}}
 #dzMapHere{margin:0 2px 8px;font-weight:700;color:var(--ink)}
 .dzpin.me{z-index:3}
 .dzpin.me i{animation:dzme 1.8s ease-out infinite}
@@ -2736,9 +2737,9 @@ function renderNote(){const T=[["world","세상"],["res","주민"],["board","게
   const known=HMS.filter(n=>V8.met[n.id]||clueLv(n.id)>0).sort((a,b)=>(V8.met[b.id]?.aff||0)-(V8.met[a.id]?.aff||0));h+=`<p class="note">아직 모르는 이웃 ${HMS.length-known.length}명 · 게시판과 소문에서 단서를 모아 보세요.</p>`;
   for(const n of known){const m=V8.met[n.id],lv=clueLv(n.id);const D=DONGS[hmHome(n)];
    h+=`<div class="tcard"><span class="ti">${m?"🙂":"❔"}</span><div><b>${m?esc(n.name):"???"} <span class="src">${m?esc(n.role):"단서 "+lv+"/3"}</span></b>`+
-    (m?`<div class="note">말버릇 "${esc(n.lines[0]||"")}"</div><div class="note">친밀도 ${"●".repeat(Math.min(5,Math.ceil(m.aff/2)))}${"○".repeat(5-Math.min(5,Math.ceil(m.aff/2)))} · 밤의 결: ${esc(n.gy)}</div>`+(m.aff>=5?`<div class="note">취향 상자 (누르면 내 여운에 담겨요)</div><div class="row">${["🎧","📖","🎬"].map((ic,i)=>`<button class="btn" data-box="${n.id}:${i}">${ic} ${esc(n.box[i])}</button>`).join("")}</div>`:`<div class="note">더 친해지면 취향 상자가 열려요</div>`):"")+
+    (m?`<div class="note">말버릇 "${esc(n.lines[0]||"")}"</div>${SL?`<div class="note" data-nwhere="${n.id}">지금 ${esc(npcWhereSL(n.id))}</div>`:""}<div class="note">친밀도 ${"●".repeat(Math.min(5,Math.ceil(m.aff/2)))}${"○".repeat(5-Math.min(5,Math.ceil(m.aff/2)))} · 밤의 결: ${esc(n.gy)}</div>`+(m.aff>=5?`<div class="note">취향 상자 (누르면 내 여운에 담겨요)</div><div class="row">${["🎧","📖","🎬"].map((ic,i)=>`<button class="btn" data-box="${n.id}:${i}">${ic} ${esc(n.box[i])}</button>`).join("")}</div>`:`<div class="note">더 친해지면 취향 상자가 열려요</div>`):"")+
     (lv>0?`<div class="note">${esc(clueText(n,lv))}</div>`:(!m?`<div class="note">아직 단서가 없어요</div>`:""))+
-    (lv>=2&&D?`<button class="btn" data-go="${hmHome(n)}">지도에서 보기</button>`:"")+(m?` <button class="btn pri" data-ncard="${n.id}">주민증</button> <button class="btn" data-talk="${n.id}">톡</button>`:"")+(m?` <button class="btn" data-gift="${n.id}" ${V9.gift[n.id]===seoul().date||won()<30?"disabled":""}>${V9.gift[n.id]===seoul().date?"오늘 선물했어요":"작은 선물 (30온)"}</button>`:"")+(m&&m.aff>=7&&hmHome(n)!==vIdx?` <button class="btn" data-inv="${n.id}" ${won()<100?"disabled":""}>우리 동네로 초대 (100온)</button>`:"")+`</div></div>`}}
+    (lv>=2&&D&&!SL?`<button class="btn" data-go="${hmHome(n)}">지도에서 보기</button>`:"")+(m?` <button class="btn pri" data-ncard="${n.id}">주민증</button> <button class="btn" data-talk="${n.id}">톡</button>`:"")+(m?` <button class="btn" data-gift="${n.id}" ${V9.gift[n.id]===seoul().date||won()<30?"disabled":""}>${V9.gift[n.id]===seoul().date?"오늘 선물했어요":"작은 선물 (30온)"}</button>`:"")+(!SL&&m&&m.aff>=7&&hmHome(n)!==vIdx?` <button class="btn" data-inv="${n.id}" ${won()<100?"disabled":""}>우리 동네로 초대 (100온)</button>`:"")+`</div></div>`}}
  else if(nTab==="col"){h=renderCol()}
  else if(nTab==="board"){const got=V8.clueDay===seoul().date;h+=`<p class="serif">${esc(GU_N[S.gu]||"서울")} ${esc(DONGS[vIdx]?.n||"")} 주민센터 게시판</p><p class="note">이번 주 전입·전출 소식과 소문이 붙어요. 하루에 한 번 단서를 받아 갈 수 있어요.</p>`;
   for(const n of boardToday())h+=`<div class="tcard"><span class="ti">📌</span><div><b>${esc(n.role)} 소식</b><div class="note">"${esc(n.lines[1]||n.lines[0])}" 라고 말하는 사람을 봤다는 이웃이 있어요.</div><button class="btn${got?"":" pri"}" data-clue="${n.id}" ${got||clueLv(n.id)>=3?"disabled":""}>${clueLv(n.id)>=3?"다 알아냈어요":got?"오늘은 받았어요":"단서 받기"}</button></div></div>`;
@@ -5707,7 +5708,10 @@ function dzMapMe(flash){const W=$("dzMapW"),O=$("dzGu"),P=O&&O.querySelector(".d
 function dzMapHere(){if(!S.mp)return "지금 내 위치를 아직 모르겠어요";let b=null,bd=1e9;const o=sl();try{for(const s of IT.spots){if(!(o.sp[s[0]]||o.ru[s[0]]))continue;const d=Math.hypot(s[2]-S.mp.x,s[3]-S.mp.y);if(d<bd){bd=d;b=s[1]}}}catch{}
  try{for(const g of dzFacList())for(const f of g[1])if(f.dist<bd){bd=f.dist;b=f.n}}catch{}
  return `지금 내 위치: ${IT.dong||"이태원"}${b?` · ${b}${bd<1.5?" 앞":` 근처 ${Math.round(bd*10)}m`}`:""}${inside?" (건물 안)":""}`}
-try{Object.assign(window.__T8,{dzMapZoom,dzMapMe,dzMapPreset,DZMZ,dzMapHere,followsHeal:()=>followsHeal(),myFollows:()=>myFollows})}catch{}
+try{/* v27.1: 주민 목록은 수첩의 주민 갈래 하나로 둔다. "나"의 만난 주민 단추도 같은 화면을 연다(똑같은 목록이 두 화면에 있었다) */
+if(SL)document.addEventListener("click",e=>{const T=e.target;if(T&&T.closest&&T.closest('#r1Fb [data-r1="note"]')){e.stopPropagation();try{window.__T8.r1.closePanel()}catch{}try{openNote("res")}catch(x){console.warn(x)}}},true);
+const dzNpcOpen26=dzNpcOpen;dzNpcOpen=function(){if(!SL)return dzNpcOpen26();try{openNote("res");return true}catch(e){console.warn(e);return dzNpcOpen26()}};
+Object.assign(window.__T8,{dzNpcOpen,dzMapZoom,dzMapMe,dzMapPreset,DZMZ,dzMapHere,followsHeal:()=>followsHeal(),myFollows:()=>myFollows})}catch{}
 /* ── v27.1 쪽지 알림을 누르면 바로 그 쪽지가 열린다 ── */
 const toast27=toast;toast=function(t){const el=$("toast");if(el){delete el.dataset.dm;el.classList.remove("tap")}toast27(t)};
 const onIncoming27=onIncoming;onIncoming=function(k,m){onIncoming27(k,m);try{if(SL&&k.startsWith("dm:")&&openKey!==k&&!isBlk(m&&m.by)){const el=$("toast");el.dataset.dm=k.slice(3);el.classList.add("tap")}}catch(e){console.warn(e)}};
