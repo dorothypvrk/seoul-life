@@ -1384,7 +1384,10 @@ const aiModel=()=>aiM||(aiM=window.__FBAI?window.__FBAI(AIL[aiI]):FB.getGenerati
 const aiGone=e=>/\b404\b|not found|not supported|no longer available/i.test(String(e&&e.message||e));
 /* 한도(429)에 걸리면 목록의 다른 모델로 한 번 넘어가 본다. 무료 구간의 한도는 모델마다 따로 센다 */
 const aiLim=e=>/\b429\b|quota|rate.?limit|resource.?exhaust|too many requests/i.test(String(e&&e.message||e));
-const aiTry=async fn=>{let hop=0;const home=aiI;for(;;){try{return await fn(aiModel())}catch(e){if(aiGone(e)&&aiI<AIL.length-1){aiI++;aiM=null;continue}if(aiLim(e)&&AIL.length>1&&hop<AIL.length-1){hop++;aiI=(aiI+1)%AIL.length;aiM=null;continue}if(hop&&aiLim(e)){aiI=home;aiM=null}throw e}}};
+const aiDead=new Set();
+const aiTry=async fn=>{const home=aiI;let lim=null,last=null;for(let n=0;n<AIL.length;n++){const i=(home+n)%AIL.length;if(aiDead.has(i))continue;if(i!==aiI){aiI=i;aiM=null}
+  try{return await fn(aiModel())}catch(e){last=e;if(aiGone(e)){aiDead.add(i);continue}if(aiLim(e)){lim=e;continue}throw e}}
+ let back=home;for(let n=0;n<AIL.length;n++){const i=(home+n)%AIL.length;if(!aiDead.has(i)){back=i;break}}if(back!==aiI){aiI=back;aiM=null}throw lim||last||new Error("unavailable")};
 const aiErr=e=>{const m=String(e&&e.message||e),x=new Error(m);x.detail=m.replace(/https?:\/\/\S+/g,"").replace(/\s+/g," ").trim().slice(0,200);x.code=(e&&e.name==="AbortError")||/abort/i.test(m)?"aborted":aiLim(e)?"rate_limited":/app ?check|\b401\b|unauthenticated/i.test(m)?"blocked":/api-not-enabled|not enabled|\b403\b|permission/i.test(m)?"sampling_disabled":"unavailable";return x};
 const aiReq=(p,extra)=>{const sys=[],contents=[];if(Array.isArray(p)){for(const m of p){const t=String(m&&m.content||"");if(m&&m.role==="system")sys.push(t);else contents.push({role:m&&m.role==="assistant"?"model":"user",parts:[{text:t}]})}}else contents.push({role:"user",parts:[{text:String(p)}]});
  return{contents,...(sys.length?{systemInstruction:{role:"system",parts:[{text:sys.join("\n")}]}}:{}),...(extra||{})}};
