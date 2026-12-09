@@ -1083,7 +1083,27 @@ body.sl #fdCv,body.sl #fdCv+.note{display:none!important}
 /* v27.1 지도 크기 바꾸기와 내 위치 */
 #dzGu{position:relative;overflow:hidden}
 #dzGu>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.dzmapw{max-height:44vh;touch-action:pan-x pan-y}
+.dzmapw{max-height:44vh;touch-action:pan-x pan-y;overscroll-behavior:contain;cursor:grab}
+/* 지도가 열리면 창을 키우고, 지도가 남은 높이를 다 쓴다(창과 지도가 따로따로 밀리지 않게) */
+#shId:has(#dzGu){height:86%;max-height:86%}
+#shId:has(#dzGu) .sb{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#shId:has(#dzGu) .sb>*{flex:none}
+#shId:has(#dzGu) .dzmapw{flex:1 1 auto;min-height:140px;max-height:none}
+.dzleg{margin:0;font-size:11px;line-height:1.35}
+#shId:has(#dzGu) #dzMapRow{margin-top:6px}
+#shId:has(#dzGu) #dzMapHere{margin-bottom:6px}
+#dzGu{will-change:transform}
+#dzGu #dzMap{outline:1.5px dashed var(--sub);outline-offset:-1px}
+#dzGu #dzMap>svg{transition:opacity .2s}
+#dzGu.far #dzMap>svg{opacity:0}
+.dzrl,.dzst,.dzarea{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--ff)}
+.dzrl{font-size:10px;font-weight:700;color:var(--sub);opacity:.85}
+.dzst{font-size:10px;font-weight:800;color:var(--blue);padding:2px 6px;border-radius:999px;background:var(--gr);border:1.5px solid var(--blue)}
+#dzGu.far .dzrl,#dzGu.mid .dzrl,#dzGu.far .dzst{display:none}
+.dzarea{display:none;left:50%;top:0;transform:translate(-50%,-120%);font-size:10px;font-weight:800;color:var(--sub)}
+#dzGu.far .dzarea{display:block}
+.dzpin.me,.dzpin.who{transition:left .35s linear,top .35s linear}
+.dzpin.me u{position:absolute;left:8px;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--blue) 55%,transparent) 0,transparent 70%);clip-path:polygon(50% 50%,18% 0,82% 0);transform:rotate(var(--h,0rad));transition:transform .3s linear;z-index:-1;text-decoration:none}
 .dzdong{position:absolute;transform:translate(-50%,-50%);font:800 11px/1 var(--ff);color:var(--sub);white-space:nowrap;pointer-events:none;display:none}
 #dzGu.far .dzdong{display:block}
 #dzGu.far .dzpin:not(.me):not(.home):not(.fr){display:none}
@@ -5666,52 +5686,96 @@ function dzMapWho(kind,id){const R=$("dzMapRow"),M=$("dzMap");if(!R||!M)return;f
  if(kind==="npc"){const q=slRoster().find(r=>r.n.id===id);if(!q)return;R.innerHTML=`<p class="note"><b>${esc(q.n.name)}</b> · ${esc(q.n.role)} · ${esc(q.where)}${q.pos?` · ${Math.round(q.d*10)}m`:""}</p><div class="row"><button class="btn pri" id="dzMapGo">찾아가기</button></div>`;$("dzMapGo").onclick=()=>{try{openSheet(null)}catch{}cvGoTo(id)}}
  else{const op=!!DZB.op&&!(isMutual(id)&&dzFrOn(id));R.innerHTML=`<p class="note"><b>${esc(dzFrName(id))}</b> · ${op?"접속 중 (운영자에게만 보여요)":"접속 중인 친구"}</p><div class="row"><button class="btn pri" id="dzMapGo">곁으로 가기</button></div>`;$("dzMapGo").onclick=()=>dzFrGo(id,op)}}
 const dzMapOpen27=dzMapOpen;
-dzMapOpen=function(){const ok=dzMapOpen27();if(!ok)return ok;try{const M=$("dzMap"),B=$("idBody"),W=[];B.insertAdjacentHTML("afterbegin",dzFacTabs("map"));
-  const pin=(cls,who,x,y,nm)=>{const [l,t]=dzMapXY(x,y),e=document.createElement("span");e.className="dzpin who "+cls;e.dataset.who=who;e.style.left=l.toFixed(2)+"%";e.style.top=t.toFixed(2)+"%";e.innerHTML=`<i></i><b>${esc(nm)}</b>`;M.append(e);W.push([who,l,t])};
-  for(const q of slRoster())if(q.pos)pin("npc","npc:"+q.n.id,q.pos.x,q.pos.y,q.n.name);
-  const seen={};for(const o of Object.values(others)){const id=o.by;if(!id||id===S.me.id||seen[id]||!Number.isFinite(o.mx)||!Number.isFinite(o.my))continue;const fr=isMutual(id)&&dzFrOn(id);if(!fr&&!DZB.op)continue;seen[id]=1;pin(fr?"fr":"fr op","pl:"+id,o.mx,o.my,dzFrName(id))}
+const DZMZ={z:1,e:null,p:null,who:[],follow:true,tm:0,n:0,md:null,drag:0};
+/* 지도 위의 주민과 사람 점. 지도를 연 동안 자리를 따라 옮긴다(같은 점을 다시 쓰므로 미끄러지듯 움직인다) */
+function dzMapPeople(){const M=$("dzMap");if(!M)return;const W=[],keep={},had={};for(const e of M.querySelectorAll(".dzpin.who"))had[e.dataset.who]=e;
+ const pin=(cls,who,x,y,nm)=>{const [l,t]=dzMapXY(x,y);let e=had[who];if(!e){e=document.createElement("span");e.dataset.who=who;e.innerHTML=`<i></i><b>${esc(nm)}</b>`;M.append(e);had[who]=e}const sel=e.classList.contains("sel");e.className="dzpin who "+cls+(sel?" sel":"");e.style.left=l.toFixed(2)+"%";e.style.top=t.toFixed(2)+"%";keep[who]=1;W.push([who,l,t])};
+ try{for(const q of slRoster())if(q.pos)pin("npc","npc:"+q.n.id,q.pos.x,q.pos.y,q.n.name)}catch(e){}
+ const seen={};for(const o of Object.values(others)){const id=o.by;if(!id||id===S.me.id||seen[id]||!Number.isFinite(o.mx)||!Number.isFinite(o.my))continue;const fr=isMutual(id)&&dzFrOn(id);if(!fr&&!DZB.op)continue;seen[id]=1;pin(fr?"fr":"fr op","pl:"+id,o.mx,o.my,dzFrName(id))}
+ for(const k in had)if(!keep[k])had[k].remove();DZMZ.who=W}
+dzMapOpen=function(){const ok=dzMapOpen27();if(!ok)return ok;try{const M=$("dzMap"),B=$("idBody");B.insertAdjacentHTML("afterbegin",dzFacTabs("map"));DZMZ.who=[];dzMapPeople();
   try{dzMapWide()}catch(e){console.warn(e)}
-  const old=M.onclick;M.onclick=e=>{const r=M.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let b=null,bd=1e9;for(const [who,l,t] of W){const d=Math.hypot(l/100*r.width-px,t/100*r.height-py);if(d<bd){bd=d;b=who}}if(b&&bd<=22){const i=b.indexOf(":");dzMapWho(b.slice(0,i),b.slice(i+1));return}if(old)old(e)}}catch(e){console.warn(e)}return ok};
-try{Object.assign(window.__T8,{dzMapOpen,dzMapWho})}catch{}
+  const old=M.onclick;M.onclick=e=>{if(DZMZ.drag){DZMZ.drag=0;return}const r=M.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let b=null,bd=1e9;for(const [who,l,t] of DZMZ.who||[]){const d=Math.hypot(l/100*r.width-px,t/100*r.height-py);if(d<bd){bd=d;b=who}}if(b&&bd<=22){const i=b.indexOf(":");dzMapWho(b.slice(0,i),b.slice(i+1));return}if(old)old(e)}}catch(e){console.warn(e)}return ok};
+try{Object.assign(window.__T8,{dzMapOpen,dzMapWho,dzMapPeople})}catch{}
 /* ── v27.1 지도 크기 바꾸기와 내 위치 ──
    도로시가 알려 준 것: 지도를 키우고 줄일 수 있어야 한다. 줄이면 용산구 전체가, 키우면 세밀하게 보여야 한다. 지도를 켜면 내가 지금 어디 있는지 보여야 한다.
-   - 이태원 지도(납품 그림)를 용산구 전체 바탕(예전 서울 지도의 구, 동, 길, 물 자료로 그린 것) 위의 제자리에 얹었다. 세 단계(용산구, 이태원, 거리)와 두 손가락 벌리기로 크기를 바꾼다.
-   - 열면 내 자리가 한가운데 오고, 내 점이 뛴다. "내 위치"를 누르면 다시 내 자리로 온다. 지금 있는 곳을 글로도 적는다.
-   - 이태원 밖은 아직 걸어갈 수 없다(동네를 넓히는 것은 따로 정할 일). */
-const DZMZ={z:1,e:null,p:null};
+   - 세 단계(용산구, 이태원, 거리)와 두 손가락 벌리기로 크기를 바꾼다. 용산구 바탕은 예전 서울 지도의 구, 동, 길, 물 자료로 그린다.
+   - 가까운 단계(이태원, 거리)도 같은 실제 길 자료로 그린다(dzMapSvg). 납품받은 이태원 지도 그림은 길이 열두 줄뿐인 약도라서 실제로 걷는 3D 거리와 맞지 않았다(도로시: "용산구 지도 말고는 똑바르지 않다").
+     3D 거리는 SEO.roads의 길을 RW의 너비로 깐다. 지도도 같은 자료, 같은 너비로 그리므로 지도의 길이 곧 걷는 길이다.
+   - 지도를 연 동안 내 점, 내가 보는 쪽(부채꼴), 친구와 주민의 점이 따라 움직인다(dzMapLive). 크기를 바꿀 때는 미끄러지듯 넘어간다(dzMapFly).
+   - 이태원 밖은 아직 걸어갈 수 없다(동네를 넓히는 것은 따로 정할 일). 걸을 수 있는 곳은 점선 테두리로 보인다. */
+function dzMapSvg(SV,dark){const x0=SV[0],y0=SV[1],x1=SV[2],y1=SV[3],pd=4,hit=l=>{for(let i=2;i<l.length;i+=2){const a=l[i-2],b=l[i-1],c=l[i],d=l[i+1];if(Math.max(a,c)>=x0-pd&&Math.min(a,c)<=x1+pd&&Math.max(b,d)>=y0-pd&&Math.min(b,d)<=y1+pd)return true}return false},
+  f=v=>+(+v).toFixed(2),D=(ls,z)=>{let s="";for(const l of ls||[]){if(!l||l.length<4||!hit(l))continue;for(let i=0;i<l.length;i+=2)s+=(i?"L":"M")+f(l[i])+" "+f(l[i+1]);if(z)s+="Z"}return s},
+  C=dark?{land:"#1c2a24",green:"#253f34",water:"#1b3350",cs:"#121a16",rd:"#3f5349",mj:"#566b60"}:{land:"#efe9dc",green:"#cfe0cc",water:"#8fc7e8",cs:"#c9bda2",rd:"#fffdf8",mj:"#fffdf8"},RW={r:.9,s:1.2,p:1.8,t:2.6,m:2.6},K=["r","s","p","t","m"];
+ try{slRoads()}catch{}
+ let h=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${x1-x0} ${y1-y0}" preserveAspectRatio="none" aria-hidden="true" data-real="1"><rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.land}"/>`;
+ const g=D(SEO.green,1),w=D(SEO.water,1);if(g)h+=`<path d="${g}" fill="${C.green}"/>`;if(w)h+=`<path d="${w}" fill="${C.water}"/>`;
+ const R=K.map(k=>[k,D(SEO.roads&&SEO.roads[k])]).filter(a=>a[1]);if(!R.length)return "";
+ return h+`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`+R.map(([k,d])=>`<path class="rd-${k}" d="${d}" stroke="${C.cs}" stroke-width="${(RW[k]+.6).toFixed(2)}"/>`).join("")+R.map(([k,d])=>`<path class="rd-${k}" d="${d}" stroke="${k==="r"||k==="s"?C.rd:C.mj}" stroke-width="${RW[k]}"/>`).join("")+`</g></svg>`}
 function dzMapWide(){const M=$("dzMap"),W=$("dzMapW"),B=$("idBody");if(!M||!W||$("dzGu"))return;const SV=[30,70,225,235];let E=SV.slice(),G=null;try{G=GUS&&GUS.yongsan}catch{}
  if(G){for(const r of G.rings){E[0]=Math.min(E[0],r.bb[0]-8);E[1]=Math.min(E[1],r.bb[1]-8);E[2]=Math.max(E[2],r.bb[2]+8);E[3]=Math.max(E[3],r.bb[3]+8)}}
- const EW=E[2]-E[0],EH=E[3]-E[1],O=document.createElement("div");O.id="dzGu";DZMZ.e={EW,EH};W.insertBefore(O,M);
- if(G){const cv=document.createElement("canvas"),q=2;cv.width=Math.round(EW*q);cv.height=Math.round(EH*q);cv.setAttribute("aria-hidden","true");O.append(cv);let dark=false;try{dark=matchMedia("(prefers-color-scheme: dark)").matches}catch{}
+ const EW=E[2]-E[0],EH=E[3]-E[1],O=document.createElement("div");O.id="dzGu";DZMZ.e={EW,EH,E0:E[0],E1:E[1],SV};W.insertBefore(O,M);let dark=false;try{dark=matchMedia("(prefers-color-scheme: dark)").matches}catch{}
+ if(G){const cv=document.createElement("canvas"),q=2;cv.width=Math.round(EW*q);cv.height=Math.round(EH*q);cv.setAttribute("aria-hidden","true");O.append(cv);
   try{const c=cv.getContext("2d");c.fillStyle=dark?"#18241f":"#efe9dc";c.fillRect(0,0,cv.width,cv.height);c.scale(q,q);c.translate(-E[0],-E[1]);c.fillStyle=dark?"#22342c":"#fbf8f1";c.fill(G.path);
    if(MP.green){c.fillStyle=dark?"#253f34":"#d1ddd1";c.fill(MP.green)}if(MP.water){c.fillStyle=dark?"#1b3350":"#8fc7e8";c.fill(MP.water)}
    c.lineCap="round";c.lineJoin="round";for(const k of ["r","s","p","t","m"]){const p=MP.roads[k];if(!p)continue;c.lineWidth=k==="r"?.5:k==="s"?.9:1.5;c.strokeStyle=dark?"#3a4c44":"#d6cdb9";c.stroke(p)}
    c.lineWidth=.6;c.strokeStyle=dark?"#51665c":"#b9ae96";for(const D of DONGS)if(D.g==="yongsan")c.stroke(D.path);c.lineWidth=1.6;c.strokeStyle=dark?"#9fc7b4":"#20322a";c.stroke(G.path)}catch(e){console.warn(e)}
   for(const D of DONGS){if(D.g!=="yongsan"||!D.n)continue;const e=document.createElement("span");e.className="dzdong";e.textContent=D.n;e.style.left=((D.cx-E[0])/EW*100).toFixed(2)+"%";e.style.top=((D.cy-E[1])/EH*100).toFixed(2)+"%";O.append(e)}}
  O.append(M);M.style.cssText=`position:absolute;left:${((SV[0]-E[0])/EW*100).toFixed(3)}%;top:${((SV[1]-E[1])/EH*100).toFixed(3)}%;width:${((SV[2]-SV[0])/EW*100).toFixed(3)}%;height:${((SV[3]-SV[1])/EH*100).toFixed(3)}%`;
+ /* 가까운 단계의 바탕: 납품 약도 대신 실제 길 자료 */
+ try{const old=M.querySelector("svg"),real=SEO&&SEO.roads?dzMapSvg(SV,dark):"";if(old&&real){old.outerHTML=real;const inb=(x,y)=>x>SV[0]+3&&x<SV[2]-3&&y>SV[1]+3&&y<SV[3]-3,lab=(cls,t,x,y)=>{const [l,tp]=dzMapXY(x,y),e=document.createElement("span");e.className=cls;e.textContent=t;e.style.left=l.toFixed(2)+"%";e.style.top=tp.toFixed(2)+"%";M.insertBefore(e,M.querySelector(".dzpin"))};
+   for(const [t,x,y] of SEO.rlab||[])if(inb(x,y))lab("dzrl",t,x,y);for(const [t,x,y] of SEO.stn||[])if(inb(x,y))lab("dzst",/역$/.test(t)?t:t+"역",x,y)}}catch(e){console.warn(e)}
+ {const R=$("dzMapRow");if(R)R.innerHTML=`<p class="note dzleg">물음표는 안 가 본 곳 · 네모는 가게와 시설 · 초록 점은 주민 · 파란 부채꼴은 내가 보는 쪽</p>`}
+ {const a=document.createElement("span");a.className="dzarea";a.textContent="걸을 수 있는 곳";M.append(a)}
+ {const P=M.querySelector(".dzpin.me");if(P&&!P.querySelector("u"))P.insertAdjacentHTML("afterbegin","<u></u>")}
  const tab=B.querySelector(".dzftabs"),bar=document.createElement("div");bar.className="dzmz";bar.setAttribute("role","group");bar.setAttribute("aria-label","지도 크기");
  bar.innerHTML=(G?`<button type="button" data-mz="gu">용산구</button>`:"")+`<button type="button" data-mz="dong">이태원</button><button type="button" data-mz="st">거리</button><button type="button" class="me" data-mz="me">${ic("pin_me",16)}<span>내 위치</span></button>`;(tab||W).after(bar);if(!tab)W.before(bar);
  const here=document.createElement("p");here.className="note";here.id="dzMapHere";here.textContent=dzMapHere();bar.after(here);
- bar.onclick=e=>{const b=e.target.closest("[data-mz]");if(!b)return;if(b.dataset.mz==="me"){if(DZMZ.z<dzMapPreset("dong"))dzMapZoom(dzMapPreset("st"));dzMapMe(true)}else{dzMapZoom(dzMapPreset(b.dataset.mz));dzMapMe(false)}};
- /* 두 손가락 벌리기 */
- W.addEventListener("touchstart",e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];DZMZ.p={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,z:DZMZ.z}}},{passive:true});
+ bar.onclick=e=>{const b=e.target.closest("[data-mz]");if(!b)return;const k=b.dataset.mz,me=dzMapAt(),e2=DZMZ.e;
+  if(k==="me"){DZMZ.follow=true;if(DZMZ.z<dzMapPreset("dong")*.99&&me)dzMapFly(dzMapPreset("st"),me[0],me[1]);else dzMapMe(false,true);dzMapMe(true,true)}
+  else if(k==="st"){DZMZ.follow=true;if(me)dzMapFly(dzMapPreset("st"),me[0],me[1]);else dzMapFly(dzMapPreset("st"))}
+  else if(k==="dong"){DZMZ.follow=false;dzMapFly(dzMapPreset("dong"),((SV[0]+SV[2])/2-e2.E0)/e2.EW,((SV[1]+SV[3])/2-e2.E1)/e2.EH)}
+  else{DZMZ.follow=false;dzMapFly(dzMapPreset("gu"),.5,.5)}};
+ /* 두 손가락 벌리기. 손으로 지도를 움직이면 내 자리를 따라가던 것을 멈춘다 */
+ W.addEventListener("touchstart",e=>{DZMZ.follow=false;if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];DZMZ.p={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,z:DZMZ.z}}},{passive:true});
  W.addEventListener("touchmove",e=>{if(e.touches.length===2&&DZMZ.p){e.preventDefault();const a=e.touches[0],b=e.touches[1],r=W.getBoundingClientRect();dzMapZoom(DZMZ.p.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/DZMZ.p.d,(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top)}},{passive:false});
  W.addEventListener("touchend",e=>{if(e.touches.length<2)DZMZ.p=null},{passive:true});
- W.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=W.getBoundingClientRect();dzMapZoom(DZMZ.z*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false});
- dzMapZoom(dzMapPreset("st"));dzMapMe(false);try{requestAnimationFrame(()=>dzMapMe(false))}catch{}setTimeout(()=>dzMapMe(false),380)}
-function dzMapPreset(k){const W=$("dzMapW"),E=DZMZ.e;if(!W||!E)return 1;const w=W.clientWidth||340;return k==="gu"?w/(E.EW*4):k==="dong"?Math.min(1,w/780):1.25}
+ W.addEventListener("wheel",e=>{DZMZ.follow=false;if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=W.getBoundingClientRect();dzMapZoom(DZMZ.z*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+ /* 마우스로 끌어 움직이기(컴퓨터 화면) */
+ W.addEventListener("pointerdown",e=>{DZMZ.drag=0;if(e.pointerType!=="mouse"||e.button)return;DZMZ.md={x:e.clientX,y:e.clientY,l:W.scrollLeft,t:W.scrollTop,mv:0}});
+ W.addEventListener("pointermove",e=>{const d=DZMZ.md;if(!d||e.pointerType!=="mouse")return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.mv&&Math.hypot(dx,dy)<5)return;d.mv=1;DZMZ.follow=false;W.scrollLeft=d.l-dx;W.scrollTop=d.t-dy});
+ const up=()=>{if(DZMZ.md){DZMZ.drag=DZMZ.md.mv;DZMZ.md=null}};W.addEventListener("pointerup",up);W.addEventListener("pointerleave",up);
+ DZMZ.follow=true;DZMZ.n=0;{const me=dzMapAt();O.style.transition="none";dzMapZoom(dzMapPreset("st"));if(me){W.scrollLeft=me[0]*O.offsetWidth-W.clientWidth/2;W.scrollTop=me[1]*O.offsetHeight-W.clientHeight/2}}
+ try{dzMapLive()}catch(e){console.warn(e)}try{requestAnimationFrame(()=>dzMapMe(false))}catch{}setTimeout(()=>dzMapMe(false),380);
+ if(DZMZ.tm)clearInterval(DZMZ.tm);DZMZ.tm=setInterval(()=>{try{dzMapLive()}catch(e){}},300)}
+/* 내 자리가 용산구 바탕의 어디인지(0..1) */
+function dzMapAt(){const e=DZMZ.e;if(!e||!S.mp)return null;return [(S.mp.x-e.E0)/e.EW,(S.mp.y-e.E1)/e.EH]}
+function dzMapPreset(k){const W=$("dzMapW"),E=DZMZ.e;if(!W||!E)return 1;const w=W.clientWidth||340,hh=W.clientHeight||300;return k==="gu"?w/(E.EW*4):k==="dong"?Math.min(1,w/780,Math.max(.3,hh/660)):1.25}
 function dzMapZoom(z,cx,cy){const W=$("dzMapW"),O=$("dzGu"),E=DZMZ.e;if(!W||!O||!E)return;const lo=dzMapPreset("gu"),ow=O.offsetWidth||1,oh=O.offsetHeight||1;z=Math.min(3,Math.max(lo,z));if(cx==null)cx=W.clientWidth/2;if(cy==null)cy=W.clientHeight/2;
  const fx=(W.scrollLeft+cx)/ow,fy=(W.scrollTop+cy)/oh;O.style.width=(E.EW*4*z).toFixed(1)+"px";O.style.height=(E.EH*4*z).toFixed(1)+"px";W.scrollLeft=fx*O.offsetWidth-cx;W.scrollTop=fy*O.offsetHeight-cy;DZMZ.z=z;
  const dg=dzMapPreset("dong");O.classList.toggle("far",z<dg*.8);O.classList.toggle("mid",z>=dg*.8&&z<.8);
  for(const b of document.querySelectorAll(".dzmz [data-mz]")){const k=b.dataset.mz;if(k!=="me")b.setAttribute("aria-pressed",String(k==="gu"?z<dg*.8:k==="dong"?z>=dg*.8&&z<.8:z>=.8))}}
-function dzMapMe(flash){const W=$("dzMapW"),O=$("dzGu"),P=O&&O.querySelector(".dzpin.me i");if(!W||!P)return false;const a=P.getBoundingClientRect(),w=W.getBoundingClientRect();W.scrollLeft+=a.left+a.width/2-(w.left+W.clientWidth/2);W.scrollTop+=a.top+a.height/2-(w.top+W.clientHeight/2);if(flash){const m=P.parentElement;m.classList.remove("ping");void m.offsetWidth;m.classList.add("ping")}return true}
+/* 크기와 가운데를 한 번에 바꾸되 미끄러지듯 보이게 한다. 자리는 바로 정해지고(점검과 누르기가 어긋나지 않게) 눈에 보이는 것만 0.28초 동안 따라온다 */
+function dzMapFly(z,fx,fy){const W=$("dzMapW"),O=$("dzGu");if(!W||!O)return;const a=O.getBoundingClientRect();O.style.transition="none";O.style.transform="none";dzMapZoom(z);
+ if(fx!=null){W.scrollLeft=fx*O.offsetWidth-W.clientWidth/2;W.scrollTop=fy*O.offsetHeight-W.clientHeight/2}
+ let red=false;try{red=matchMedia("(prefers-reduced-motion: reduce)").matches}catch{}if(red)return;const b=O.getBoundingClientRect();if(Math.abs(b.width-a.width)<1&&Math.hypot(b.left-a.left,b.top-a.top)<1)return;
+ O.style.transformOrigin="0 0";O.style.transform=`translate(${(a.left-b.left).toFixed(1)}px,${(a.top-b.top).toFixed(1)}px) scale(${(a.width/b.width).toFixed(5)})`;void O.offsetWidth;O.style.transition="transform .28s cubic-bezier(.2,.8,.2,1)";O.style.transform="none"}
+function dzMapMe(flash,soft){const W=$("dzMapW"),O=$("dzGu"),f=dzMapAt();if(!W||!O||!f)return false;const L=f[0]*O.offsetWidth-W.clientWidth/2,T=f[1]*O.offsetHeight-W.clientHeight/2;
+ if(soft&&typeof W.scrollTo==="function"){if(Math.hypot(L-W.scrollLeft,T-W.scrollTop)>1.5)W.scrollTo({left:L,top:T,behavior:"smooth"})}else{W.scrollLeft=L;W.scrollTop=T}
+ if(flash){const m=O.querySelector(".dzpin.me");if(m){m.classList.remove("ping");void m.offsetWidth;m.classList.add("ping")}}return true}
+/* 지도를 연 동안: 내 점과 내가 보는 쪽, 지금 있는 곳 글, 친구와 주민의 점을 따라 옮긴다 */
+function dzMapLive(){const O=$("dzGu"),M=$("dzMap");if(!O||!M){if(DZMZ.tm){clearInterval(DZMZ.tm);DZMZ.tm=0}return false}
+ const P=M.querySelector(".dzpin.me");if(P&&S.mp){const [l,t]=dzMapXY(S.mp.x,S.mp.y);P.style.left=l.toFixed(2)+"%";P.style.top=t.toFixed(2)+"%";const u=P.querySelector("u");if(u)try{u.style.setProperty("--h",(-cyaw).toFixed(3)+"rad")}catch{}}
+ const H=$("dzMapHere");if(H){const s=dzMapHere();if(H.textContent!==s)H.textContent=s}
+ if(DZMZ.n++%3===2)try{dzMapPeople()}catch(e){}
+ if(DZMZ.follow&&!DZMZ.p&&!DZMZ.md)dzMapMe(false,true);return true}
 function dzMapHere(){if(!S.mp)return "지금 내 위치를 아직 모르겠어요";let b=null,bd=1e9;const o=sl();try{for(const s of IT.spots){if(!(o.sp[s[0]]||o.ru[s[0]]))continue;const d=Math.hypot(s[2]-S.mp.x,s[3]-S.mp.y);if(d<bd){bd=d;b=s[1]}}}catch{}
  try{for(const g of dzFacList())for(const f of g[1])if(f.dist<bd){bd=f.dist;b=f.n}}catch{}
  return `지금 내 위치: ${IT.dong||"이태원"}${b?` · ${b}${bd<1.5?" 앞":` 근처 ${Math.round(bd*10)}m`}`:""}${inside?" (건물 안)":""}`}
 try{/* v27.1: 주민 목록은 수첩의 주민 갈래 하나로 둔다. "나"의 만난 주민 단추도 같은 화면을 연다(똑같은 목록이 두 화면에 있었다) */
 if(SL)document.addEventListener("click",e=>{const T=e.target;if(T&&T.closest&&T.closest('#r1Fb [data-r1="note"]')){e.stopPropagation();try{window.__T8.r1.closePanel()}catch{}try{openNote("res")}catch(x){console.warn(x)}}},true);
 const dzNpcOpen26=dzNpcOpen;dzNpcOpen=function(){if(!SL)return dzNpcOpen26();try{openNote("res");return true}catch(e){console.warn(e);return dzNpcOpen26()}};
-Object.assign(window.__T8,{dzNpcOpen,dzMapZoom,dzMapMe,dzMapPreset,DZMZ,dzMapHere,followsHeal:()=>followsHeal(),myFollows:()=>myFollows})}catch{}
+Object.assign(window.__T8,{dzNpcOpen,dzMapZoom,dzMapMe,dzMapPreset,DZMZ,dzMapHere,dzMapLive,dzMapFly,dzMapSvg,dzMapAt,cyaw:v=>{if(v!=null)cyaw=v;return cyaw},followsHeal:()=>followsHeal(),myFollows:()=>myFollows})}catch{}
 /* ── v27.1 쪽지 알림을 누르면 바로 그 쪽지가 열린다 ── */
 const toast27=toast;toast=function(t){const el=$("toast");if(el){delete el.dataset.dm;el.classList.remove("tap")}toast27(t)};
 const onIncoming27=onIncoming;onIncoming=function(k,m){onIncoming27(k,m);try{if(SL&&k.startsWith("dm:")&&openKey!==k&&!isBlk(m&&m.by)){const el=$("toast");el.dataset.dm=k.slice(3);el.classList.add("tap")}}catch(e){console.warn(e)}};
