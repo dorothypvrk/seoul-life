@@ -7499,9 +7499,11 @@ function dzPgPosterTex(t){const c=document.createElement("canvas");c.width=192;c
  x.fillStyle=v("--ink")||"#20322a";x.font=`700 26px ${getComputedStyle(document.body).fontFamily}`;const w=String(t||"").split(" ");let ln="",y=118;for(const k of w){if(x.measureText(ln+k).width>164&&ln){x.fillText(ln.trim(),96,y);y+=34;ln=""}ln+=k+" "}if(ln.trim())x.fillText(ln.trim(),96,y);
  x.font=`500 20px ${getComputedStyle(document.body).fontFamily}`;x.fillStyle=v("--sub")||"#52605a";x.fillText("가게에서 만나요",96,228);const tx=new THREE.CanvasTexture(c);return tx}
 const slDraw28s=slDraw;
-slDraw=function(mark,x0,x1,y0,y1){slDraw28s(mark,x0,x1,y0,y1);if(!SL)return;try{const po=dzPgPoster();if(!po)return;const s=slSpot(po.sp);if(!s)return;const px=s[2]+.55,py=s[3]+.35;if(px<x0||px>x1||py<y0||py>y1)return;
-  const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(1.5,2,.08),new THREE.MeshLambertMaterial({map:dzPgPosterTex((SLEV[po.sp]||{}).t||"모임")})),pole=new THREE.Mesh(new THREE.BoxGeometry(.12,1.1,.12),new THREE.MeshLambertMaterial({color:0x8a6a4a}));
-  b.position.y=2.1;pole.position.y=.55;g.add(b,pole);g.position.set(px*CK,hAt(px,py)*CK,py*CK);g.rotation.y=Math.PI/5;g.userData.dzpost=po.id;cChunk.add(g);DZPG.post=po.id}catch(e){DZPG.e=e}};
+/* 포스터는 가게 앞 길가(길의 가장자리, 문에서 조금 비켜난 자리)에 길을 보고 선다 */
+function dzPgPosterAt(s){let px=s[2]+.55,py=s[3]+.35,rot=Math.PI/5;try{const r=dzSeg(s[2],s[3],9);if(r&&r.d>.01){const ux=(r.px-s[2])/r.d,uy=(r.py-s[3])/r.d,t=Math.max(.25,r.d-(r.w||1)/2-.12);px=s[2]+ux*t-uy*.55;py=s[3]+uy*t+ux*.55;rot=Math.atan2(ux,uy)}}catch{}return{px,py,rot}}
+slDraw=function(mark,x0,x1,y0,y1){slDraw28s(mark,x0,x1,y0,y1);if(!SL)return;try{const po=dzPgPoster();if(!po)return;const s=slSpot(po.sp);if(!s)return;const {px,py,rot}=dzPgPosterAt(s);if(px<x0||px>x1||py<y0||py>y1)return;
+  const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(2.4,3.2,.14),new THREE.MeshBasicMaterial({map:dzPgPosterTex((SLEV[po.sp]||{}).t||"모임"),color:0xe6e6e6})),pole=new THREE.Mesh(new THREE.BoxGeometry(.2,1.4,.2),new THREE.MeshLambertMaterial({color:0x8a6a4a}));
+  b.position.y=3;pole.position.y=.7;g.add(b,pole);g.position.set(px*CK,hAt(px,py)*CK,py*CK);g.rotation.y=rot;g.userData.dzpost=po.id;cChunk.add(g);DZPG.post=po.id;DZPG.postAt=[px,py]}catch(e){DZPG.e=e}};
 
 /* ---- 동네의 밝기: 별이 오를수록 창, 간판, 가로등의 불이 늘어난다(별 셋이 지금까지의 거리) ---- */
 const dzWFrame28s=dzWFrame;
@@ -8183,7 +8185,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 10:41 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 12:01 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
