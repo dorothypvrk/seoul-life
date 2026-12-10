@@ -5337,9 +5337,9 @@ const DZSUG={sachi:["주먹밥 하나 주세요","오늘은 뭐가 맛있어요?
 function dzSubNpc(){if(!SL||!document.body.classList.contains("r1chat"))return null;const f=CV.focus;return f&&Date.now()-f.t<180000?NPCS.find(x=>x.id===f.id)||null:null}
 function dzSubMark(){const L=$("cwLog");if(!L)return;const es=[...L.children];let now=null,prev=null;for(const e of es){e.classList.remove("dzNow","dzPrev","dzTail");const n=e.querySelector(".cwn");if(n&&!e.dataset.who)e.dataset.who=n.textContent.replace(/:\s*$/,"")}
  const me=ME&&ME.name;let np=0;
- /* 한 주민과 이야기하는 동안에는 곁에서 다른 주민과 이웃이 나누는 말을 자막에 올리지 않는다(화면 훑기 2026-12-10: 사치와 이야기하는데 지나가던 이웃의 말이 큰 자막을 차지했다). 대화 기록에는 그대로 남는다 */
+ /* 한 주민과 이야기하는 동안에는 곁에서 다른 주민과 이웃이 나누는 말을 자막에 올리지 않는다(화면 훑기 2026-12-10: 사치와 이야기하는데 지나가던 이웃의 말이 큰 자막을 차지했다). 대화 기록에는 그대로 남는다. 내 말은 거르지 않는다(run25가 잡았다: 내 말과 기다림 표시가 자막에서 빠졌다) */
  const pn=(()=>{try{const n=dzSubNpc();return n?n.name:""}catch{return ""}})();
- for(let i=es.length-1;i>=0;i--){const e=es[i];if(e.classList.contains("k-sys")){if(!now)e.classList.add("dzTail");continue}if(pn&&e.classList.contains("k-npc")&&e.dataset.who&&e.dataset.who!==pn)continue;if(!now){now=e;e.classList.add("dzNow")}else{prev=e;e.classList.add("dzPrev");if(np)e.classList.add("dzOld");else e.classList.remove("dzOld");if(e.dataset.who===me)e.dataset.who="나";if(++np>=3)break}}
+ for(let i=es.length-1;i>=0;i--){const e=es[i];if(e.classList.contains("k-sys")){if(!now)e.classList.add("dzTail");continue}if(pn&&e.classList.contains("k-npc")&&e.dataset.who&&e.dataset.who!==pn&&e.dataset.who!==me&&e.dataset.who!=="나")continue;if(!now){now=e;e.classList.add("dzNow")}else{prev=e;e.classList.add("dzPrev");if(np)e.classList.add("dzOld");else e.classList.remove("dzOld");if(e.dataset.who===me)e.dataset.who="나";if(++np>=3)break}}
  for(const e of es)if(!e.classList.contains("dzPrev"))e.classList.remove("dzOld");
  const mine=!!now&&(now.dataset.who===me||now.dataset.who==="나");if(mine)now.dataset.me="1";
  /* 내가 막 보낸 말이 맨 끝이면 대답을 기다리는 중이다 */
@@ -8999,7 +8999,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 18:12 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"개발 판");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
