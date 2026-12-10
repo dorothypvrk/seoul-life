@@ -1638,12 +1638,13 @@ const user={outside:true,
  can:async()=>true,canEdit:async()=>ME.ops,isOwner:async()=>ME.ops,
  signOut:out,inviteUi:()=>ME.ops?askCode(false):Promise.resolve(null),
  /* 친구 코드로 가입: 내 코드를 명부에 적기(fcReg), 나를 부른 친구의 코드(inviter: 친구 코드로 들어왔을 때만) */
- /* 서버 시각(작업 2: 다음 날 완성은 기기 시계가 아니라 이 시각으로 본다). 아직 받지 못했으면 0 */
- now:()=>offOk?Date.now()+off:0,
+ /* 서버 시각(작업 2: 다음 날 완성은 기기 시계가 아니라 이 시각으로 본다). 아직 받지 못했으면 0.
+    서버와의 차이를 받은 순간의 서버 시각에, 그 뒤로 흐른 시간(performance.now: 기기 시계를 돌려도 바뀌지 않는다)을 더한다 */
+ now:()=>offOk?srvB+(performance.now()-srvP):0,
  fcReg,inviter:()=>ME.inv};
 
 /* 실시간 방: rooms/<방>/peers/<창> = {by, p: 자리 JSON, t}. 창을 닫으면 서버가 지운다 */
-let off=0,offOk=false;FB.onValue(R(".info/serverTimeOffset"),s=>{off=+s.val()||0;offOk=true});
+let off=0,offOk=false,srvB=0,srvP=0;FB.onValue(R(".info/serverTimeOffset"),s=>{off=+s.val()||0;offOk=true;srvB=Date.now()+off;srvP=performance.now()});
 const tab="p"+rid(10);
 const room={join:async name=>{const base="rooms/"+String(name).replace(/[.#$\[\]\/]/g,"_"),mine=R(base+"/peers/"+tab),un=[],joined=Date.now()+off;let left=false,last="{}",sent=0,timer=0;
   const put=async()=>{sent=Date.now();if(!left)await FB.set(mine,{by:ME.uid,p:last,t:FB.serverTimestamp()})};
@@ -7573,10 +7574,11 @@ function dzShowPlay(){if(!dzPgOn()||$("dzShow"))return false;const M=document.cr
   setTimeout(()=>{try{toast("공연 포스터는 내일 방에 와요")}catch{}},600)};
  step();return true}
 /* 공연 포스터: 벽에 거는 가구. 그림은 디자인팀 의뢰 목록에 있다(docs/DESIGN.md 4-10) */
-if(SL&&!FURN.some(f=>f.id==="showpost"))FURN.push({id:"showpost",n:"금요일 공연 포스터",w:1});
+/* 공연을 본 사람만 걸 수 있다: 가게 가구처럼 "가진 것"(V9.fu.showpost)이 있어야 가구함에 보인다. 값이 0이라 가게에 나오지 않는다 */
+if(SL&&!FURN.some(f=>f.id==="showpost"))FURN.push({id:"showpost",n:"금요일 공연 포스터",w:1,shop:1,p:0});
 try{DZRWALL.add("showpost");DZWB.showpost=(K,T,n)=>{K.P(1.3,1.9,.05,"#20322a");K.P(1.06,.5,.03,"#ffd84a",0,.52,.05,n?1:0);K.P(.5,.5,.03,"#f5f0e6",0,-.12,.06);K.P(.9,.12,.03,"#f5f0e6",0,-.56,.05);K.P(.6,.1,.03,"#a8502f",0,-.74,.05)}}catch(e){console.warn(e)}
 window.__PFX.showpost=p=>{p(2,1,6,9,"#20322a");p(3,2,4,2,"#ffd84a");p(4,5,2,2,"#f5f0e6");p(3,8,4,1,"#f5f0e6")};
-function dzShowPostPlace(){try{if(!SL||ROOM.items.some(x=>x[0]==="showpost"))return true;for(const c of [3,4,2,5,1,6,0,7])if(!ROOM.items.some(x=>x[1]===c&&x[2]===0)){ROOM.items.push(["showpost",c,0]);saveRoom();return true}}catch(e){console.warn(e)}return false}
+function dzShowPostPlace(){try{if(!SL)return false;if(!V9.fu||typeof V9.fu!=="object")V9.fu={};V9.fu.showpost=Math.max(1,V9.fu.showpost|0);if(ROOM.items.some(x=>x[0]==="showpost"))return true;for(const c of [3,4,2,5,1,6,0,7])if(!ROOM.items.some(x=>x[1]===c&&x[2]===0)){ROOM.items.push(["showpost",c,0]);saveRoom();return true}}catch(e){console.warn(e)}return false}
 
 /* ---- 돌리기 ---- */
 function dzPgTick(){if(!dzPgOn())return;
@@ -7590,7 +7592,7 @@ function dzPgTick(){if(!dzPgOn())return;
  try{const po=dzPgPoster(),id=po?po.id:"";if(id!==(DZPG.pid||"")){DZPG.pid=id;cCx=1e9}}catch{}}
 if(SL)setInterval(()=>{try{dzPgTick()}catch(e){DZPG.e=e;console.warn("pgTick",e)}},1500);
 try{Object.assign(window.__T8,{DZPG,DZPGL,DZPGN,DZSHOWL,dzPgAuto,dzPgOn,dzPgNow,dzPgDay,dzPgStat,dzPgStar,dzPgCan,dzPgCalc,dzPgBoot,dzPgLock,dzPgDeliver,dzPgNote,dzPgFree,dzPgTick,dzPgHint,dzPgPoster,dzShowWin,dzShowCan,dzShowAsk,dzShowPlay,dzShowWalk,dzShowCredits,dzShowPostPlace,
- pg:()=>V9.pg,pgSave:()=>{saveV8();saveV9()},pgV8:()=>V8,pgV9:()=>V9,pgRoom:()=>ROOM,pgStamp:id=>slStamp(id,true),pgErrDone:id=>slErrDone(id),pgSpotOpen:id=>slSpotOpen(id),pgDay:()=>slDay(),pgEvOffer:id=>slEvOffer(id),pgEvPropose:sp=>slEvPropose(sp),pgWFrame:(n,w)=>dzWFrame(n,w),pgIdk:()=>dzIdkAll(),pgLit:n=>{dzWFrame28s(n,"맑음");const a=DZW.gl.map(m=>m.emissiveIntensity);dzWFrame(n,"맑음");const b=DZW.gl.map(m=>m.emissiveIntensity);return{n:a.length,a:a.slice(0,8),b:b.slice(0,8),g:DZPG.g}},pgGlow:()=>({g:DZPG.g,gn:DZPG.gn,win:(typeof DZW!=="undefined"&&DZW.win)||0}),pgErr:()=>DZPG.e?String(DZPG.e.stack||DZPG.e):"",pgMoveIn:L=>slMoveIn(L),pgMoveCheck:id=>slMoveCheck(id),pgSv:id=>dzSvCheck(id,true),pgEvNew:(sp,c)=>slEvNew(sp,c),pgHunt:()=>slHunt(),pgFind:()=>openFind(),pgJobCheck:()=>dzJobCheck(),pgTurn:id=>slTurn(id)})}catch(e){console.warn(e)}
+ pg:()=>V9.pg,pgSave:()=>{saveV8();saveV9()},pgFurn:id=>{const f=FURN.find(x=>x.id===id);return f?furnOk(f):null},pgV8:()=>V8,pgV9:()=>V9,pgRoom:()=>ROOM,pgStamp:id=>slStamp(id,true),pgErrDone:id=>slErrDone(id),pgSpotOpen:id=>slSpotOpen(id),pgDay:()=>slDay(),pgEvOffer:id=>slEvOffer(id),pgEvPropose:sp=>slEvPropose(sp),pgWFrame:(n,w)=>dzWFrame(n,w),pgIdk:()=>dzIdkAll(),pgLit:n=>{dzWFrame28s(n,"맑음");const a=DZW.gl.map(m=>m.emissiveIntensity);dzWFrame(n,"맑음");const b=DZW.gl.map(m=>m.emissiveIntensity);return{n:a.length,a:a.slice(0,8),b:b.slice(0,8),g:DZPG.g}},pgGlow:()=>({g:DZPG.g,gn:DZPG.gn,win:(typeof DZW!=="undefined"&&DZW.win)||0}),pgErr:()=>DZPG.e?String(DZPG.e.stack||DZPG.e):"",pgMoveIn:L=>slMoveIn(L),pgMoveCheck:id=>slMoveCheck(id),pgSv:id=>dzSvCheck(id,true),pgEvNew:(sp,c)=>slEvNew(sp,c),pgHunt:()=>slHunt(),pgFind:()=>openFind(),pgJobCheck:()=>dzJobCheck(),pgTurn:id=>slTurn(id)})}catch(e){console.warn(e)}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -8181,7 +8183,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 09:56 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-10 10:41 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
