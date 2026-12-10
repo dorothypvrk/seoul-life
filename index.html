@@ -6,6 +6,9 @@
 <meta name="golmok:url" content="https://dorothypvrk.github.io/seoul-life/">
 <meta name="golmok:wx" content="https://raw.githubusercontent.com/dorothypvrk/seoul-life/wx/wx.json">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* 아이폰과 아이패드: 글자가 16px보다 작은 적는 칸을 누르면 화면이 저절로 확대되고 돌아오지 않는다(2026-12-10, 도로시의 화면 녹화). 확대를 막고(viewport), 적는 칸의 글자를 16px로 둔다(html.dzios) */
+(function(){try{var u=navigator.userAgent||"";if(/iP(hone|ad|od)/.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){document.documentElement.classList.add("dzios");var m=document.querySelector('meta[name="viewport"]');if(m&&!/maximum-scale/.test(m.content))m.content+=",maximum-scale=1"}}catch(e){}})();</script>
+<style>html.dzios input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),html.dzios textarea,html.dzios select{font-size:16px!important}</style>
 <title>서울 생활 게임 (이름 미정)</title>
 <meta name="claude:search" content="서울 이태원 한 동네를 걸어 다니는 3D 생활 게임이다. 주민 다섯과 이야기하고, 장소의 도장을 모으고, 옥탑방에 입주하고, 음악과 영화와 책의 여운 카드를 남긴다. 낮은 다각형 모형의 거리와 인형 같은 캐릭터가 나온다. 생활 시뮬레이션, 동네 산책 게임.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2524,7 +2527,7 @@ async function enterGu(code,why,whom){if(!GU_N[code])return;S.gu=code;
  Object.assign(S,{slots:{},feed:[],board:[],glow:0,lastTick:0,rel:{},mem:{},town:{lots:{}}});caught=false;lotKey.length=0;for(const id in ghosts)removeGhost(id);
  for(const k in placed){scene.remove(placed[k].g);delete placed[k]}for(const k in others)removeOther(k);
  if(!cap.db)loadLocal();renderSlots();renderFeed();renderBoard();renderTown();syncPeers([]);
- if(why==="friend")toast(`${whom||"친구"}님네 ${GU_N[code]} 골목에 놀러 왔어요`);else if(why==="walk")toast(`경계길을 걸어 ${GU_N[code]} 골목으로 넘어왔어요`);else if(why==="portal")toast(`포탈을 지나 ${GU_N[code]} 골목에 왔어요`);else if(why==="expired")toast(`머물 수 있는 시간이 끝나 ${GU_N[code]} 집으로 돌아왔어요`);else toast(`${GU_N[code]} 골목이에요. 이 구의 플레이어들과 함께 써요.`);
+ {const gm=typeof SL!=="undefined"&&SL?"동네":"골목";if(why==="friend")toast(`${whom||"친구"}님네 ${GU_N[code]} ${gm}에 놀러 왔어요`);else if(why==="walk")toast(`경계길을 걸어 ${GU_N[code]} ${gm}${gm==="동네"?"로":"으로"} 넘어왔어요`);else if(why==="portal")toast(`포탈을 지나 ${GU_N[code]} ${gm}에 왔어요`);else if(why==="expired")toast(`머물 수 있는 시간이 끝나 ${GU_N[code]} 집으로 돌아왔어요`);else if(gm==="골목")toast(`${GU_N[code]} 골목이에요. 이 구의 플레이어들과 함께 써요.`)}
  if(cap.db){const db=cap.db;let first=false;const tm=setTimeout(()=>{if(!first&&S.gu===code){toast("골목 저장소에 아직 닿지 않았어요. 잠시만요.");caught=true;catchUp()}},10000);unsubs.push(()=>clearTimeout(tm));
   const on=(path,fn)=>unsubs.push(db.doc(P(path)).onSnapshot(s=>{if(S.gu===code)fn(s.exists?s.data():{},s)},()=>{}));
   on("world/state",(d,s)=>{S.glow=+d.glow||0;S.lastTick=+d.lastTick||0;S.rel=d.rel&&typeof d.rel==="object"?{...d.rel}:{};if(!s.metadata.fromCache&&!first){first=true;clearTimeout(tm);caught=true;catchUp()}});
@@ -8651,7 +8654,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-10 16:00 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"개발 판");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
