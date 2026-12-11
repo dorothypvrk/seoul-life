@@ -2164,7 +2164,7 @@ const TUNE={
   /* 일요일이 0. [열쇠, 오늘 판에 뜨는 이름, 오르는 결, 장소] */
   days:[["rest","쉬는 날","rest",""],["cloth","옷가게에 새 옷이 들어오는 날","wear",""],["box","헌책방에 새 상자가 오는 날","book","usedbook"],["story","주민 한 명의 사연이 열리는 날","talk",""],["page","이야기의 새 글이 올라오는 날","film",""],["show","새목의 공연이 있는 날","song","jazz"],["stall","신흥시장에 벼룩시장이 서는 날","go","market"]],
   storyAff:3,                     /* 수요일의 사연을 들을 수 있는 친밀도 */
-  restSec:120,                    /* 내 방에 이만큼 머물면 쉰 것으로 친다(침대에 누우면 바로) */
+  restSec:15,                     /* 내 방에 이만큼(초) 머물면 쉰 것으로 친다(침대에 누우면 바로). 2026-12-12에 120에서 줄였다: "잠깐"이라고 적고 두 분을 기다리게 했다 */
   stallMax:3,                     /* 좌판에 내놓는 기념품 수 */
   stallMin:20,stallSee:5,stallTip:3, /* 구경꾼: 이만큼(분)마다 한 명, 하루에 다섯까지, 한 명이 두고 가는 온 */
   jobBr:{R:"o",I:"a",A:"a",S:"m",E:"m",C:"a"} /* 직업의 한 줄이 놓이는 갈래: a 혼자 쉬기, m 누군가 만나기, o 낯선 곳 가기 */
@@ -8014,6 +8014,9 @@ function dzWkStall(){const s=dzWkStallO(),own=dzSvOf(null),T=TUNE.week;try{sfx("
   if(e.target.closest("#dzWkStSp")){slSpotOpen28w("market");return}if(e.target.closest("#dzWkStGo")){const ids=[...document.querySelectorAll('#cellBody [data-wkst][aria-pressed="true"]')].map(x=>x.dataset.wkst);if(dzWkStallOpen(ids))dzWkStall()}}}
 /* 일요일과 쉬기: 내 방에 머물거나 침대에 누우면 쉰 것이다. 일요일에는 쉼결이 두 배 */
 function dzWkRest(){if(!dzWkOn())return false;const D=slDayS();if(D.rest)return false;const sun=dzWkDow()===0;dzWkFlag("rest");dzGyAdd("rest",sun?TUNE.gy.sunRest:TUNE.gy.rest,sun?"쉬는 날에 방에서 쉬었어요":"방에서 쉬었어요");try{const n=$("inNote");if(n&&inside)n.textContent=sun?"쉬는 날이에요. 푹 쉬었어요.":"방에서 잠깐 쉬었어요."}catch{}return true}
+function dzWkRestNote(){try{if(slDayS().rest||(typeof dzFxOn==="function"&&dzFxOn()))return false;const n=$("inNote");if(!n)return false;
+  const bed=(ROOM.items||[]).some(i=>i[0]==="bed"),t="조금만 머물면 쉰 것이 돼요."+(bed?" 침대에 누우면 바로 쉬어요.":""),c=n.textContent||"";
+  if(c.includes("쉰 것이 돼요"))return false;n.textContent=(!c||c==="가구를 누르면 써 볼 수 있어요")?t:c+" "+t;return true}catch(e){DZWK.e=e;return false}}
 function dzWkHome(){try{openSheet(null);enterHome(null)}catch(e){DZWK.e=e;try{slGuest()}catch{}}}
 /* 요일의 장소로 간다. 아직 모르는 곳이면 소문으로 알려 준 것으로 친다 */
 function dzWkGo(sp){const s=slSpot(sp);if(!s)return false;const o=sl();if(!o.sp[sp]&&!o.ru[sp]){o.ru[sp]=1;saveV9();cCx=1e9}const k=slMk(s);openSheet(null);try{window.__T8.r1.closePanel()}catch{}if(!cityMode)setCity(true);cityGo(k.mx,k.my,S.gu,()=>slSpotOpen(sp));toast(`${s[1]}${josa(s[1],"으로","로")} 가요`);return true}
@@ -8104,12 +8107,15 @@ slSpotOpen=function(id){try{if(dzWkOn()){const k=dzWkToday()[0],back=()=>{try{sl
 /* ---- 1초마다: 방에서 쉰 시간, 수요일의 사연, 좌판의 구경꾼, 거리 연주가 서고 걷히는 때 ---- */
 function dzWkTick(){if(!dzWkOn())return;try{const w=dzWkO(),d=dzWkDay();
   /* 머문 시간은 시각의 차로 잰다(화면이 뒤에 있어 틱이 드물어도 맞다) */
-  if(typeof inside!=="undefined"&&inside&&!insideOwner&&!placeIn){const now=Date.now();if(!DZWK.in||DZWK.in.d!==d)DZWK.in={d,t0:now};if(!slDayS().rest&&now-DZWK.in.t0>=TUNE.week.restSec*1000)dzWkRest()}else DZWK.in=null;
+  /* 2026-12-12(도로시의 영상 "방에서 쉬기가 체크가 안 된다"): 두 분을 머물러야 했는데 방에서 아무것도 알려 주지 않았다. 잠깐(TUNE.week.restSec)이면 되고, 나갔다 와도 그날 머문 시간이 이어지며, 들어서면 한 줄로 알린다 */
+  if(typeof inside!=="undefined"&&inside&&!insideOwner&&!placeIn){const now=Date.now();if(!DZWK.rs||DZWK.rs.d!==d)DZWK.rs={d,ms:0};
+   if(!DZWK.in||DZWK.in.d!==d){DZWK.in={d,t0:now,t:now};dzWkRestNote()}else{DZWK.rs.ms+=Math.max(0,now-DZWK.in.t);DZWK.in.t=now}
+   if(!slDayS().rest&&DZWK.rs.ms>=TUNE.week.restSec*1000)dzWkRest()}else DZWK.in=null;
   const W=DZWK.want;if(W&&dzPgFree()){let near=false;try{const [x,y]=cvPosOf(NPCS.find(q=>q.id===W.id),slDi());near=!!S.mp&&Math.hypot(x-S.mp.x,y-S.mp.y)<3.2}catch{}if(near)dzWkStory(W.id)}
   DZWK.n=(DZWK.n|0)+1;if(dzWkStallO()&&DZWK.n%20===0)dzWkStallSee();
   const b=dzRxBuskOn();if(DZWK.busk!=null&&b!==DZWK.busk){DZWK.busk=b;cCx=1e9}}catch(e){DZWK.e=e}}
 if(SL)setInterval(dzWkTick,1000);
-try{Object.assign(window.__T8,{DZWK,DZGY,DZRX,DZWKBOX,DZWKWED,DZWKPAGE,DZWKSET,DZWKSTL,dzWkOn,dzWkDay,dzWkDow,dzWkNo,dzWkO,dzWkToday,dzGyAdd,dzGyO,dzGyDay,dzGyTop,dzWkBr,dzWkClose,dzWkFlag,dzWkUndone,dzWkDid,dzWkDone,dzWkBox,dzWkStoryWho,dzWkStory,dzWkPageOf,dzWkPage,dzWkShowCan,dzWkShow,dzWkStallO,dzWkStallOpen,dzWkStallSee,dzWkStallLines,dzWkStall,dzWkRest,dzWkGo,dzWkRows,dzWkHtml,dzRxAt,dzRxMeet,dzRxBuskOn,dzRxO,dzWkTick,
+try{Object.assign(window.__T8,{DZWK,DZGY,DZRX,DZWKBOX,DZWKWED,DZWKPAGE,DZWKSET,DZWKSTL,dzWkOn,dzWkDay,dzWkDow,dzWkNo,dzWkO,dzWkToday,dzGyAdd,dzGyO,dzGyDay,dzGyTop,dzWkBr,dzWkClose,dzWkFlag,dzWkUndone,dzWkDid,dzWkDone,dzWkBox,dzWkStoryWho,dzWkStory,dzWkPageOf,dzWkPage,dzWkShowCan,dzWkShow,dzWkStallO,dzWkStallOpen,dzWkStallSee,dzWkStallLines,dzWkStall,dzWkRest,dzWkRestNote,dzWkGo,dzWkRows,dzWkHtml,dzRxAt,dzRxMeet,dzRxBuskOn,dzRxO,dzWkTick,
  wkSlDay:()=>slDay(),wkMark:k=>slMark(k),wkDayS:()=>slDayS(),wkStamp:(a,b)=>slStamp(a,b),wkPick:(a,b)=>slPick(a,b),wkTurn:id=>slTurn(id),wkTaste:(...a)=>addTaste(...a),wkErrDone:id=>slErrDone(id),wkSpotOpen:id=>slSpotOpen(id),wkCityOpen:m=>cityOpen(m),wkFurn:id=>useFurn(id),wkCat:()=>dzCatMeet(),wkUndone:()=>slUndone(),wkSpot:id=>slSpot(id),wkTp:(x,y)=>{S.mp={x,y};mpT=null;try{mpQ=[]}catch{}cCx=1e9},wkMet:(id,aff)=>{const m=V8.met[id]||(V8.met[id]={aff:0,at:Date.now()});if(aff!=null)m.aff=aff;return m},wkSeoul:t=>seoul(t),wkChunk:()=>cChunk})}catch{}
 /* ---------- v28 작업 3 (최종 바이블 B6): 주민 ---------- */
 /* 주민마다 한 주에 하나씩 원하는 일이 있다(DZWISH: 다섯 명에 네 주씩 스무 개. 초안이고 작가가 쓰고 기획자가 본다).
@@ -10003,7 +10009,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 03:46 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 08:39 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
