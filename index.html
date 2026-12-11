@@ -6608,7 +6608,7 @@ function dzKit(g){const add=(geo,c,sx,sy,sz,x,y,z,b)=>{const m=new THREE.Mesh(ge
 const DZFB={
  bed:(K,T)=>{K.B(1.8,.45,2.7,"#5a3a28");K.B(1.64,.3,2.5,"#f3efe7",0,.45,0);K.B(1.7,.34,1.6,T("#e88a7a"),0,.47,.5);K.B(1.7,.36,.16,"#d4706a",0,.47,-.3);K.B(1.1,.24,.5,"#ffffff",0,.75,-.9);K.B(1.8,1.35,.18,"#7a4a32",0,0,-1.38)},
  rug:(K,T)=>{K.B(1.84,.05,2.5,T("#d97a8a"));K.B(1.84,.06,.22,"#f3efe7",0,0,-.7);K.B(1.84,.06,.22,"#f3efe7",0,0,.7)},
- lamp:(K,T,n)=>{K.Cy(.36,.08,"#3a3a3a");K.Cy(.05,1.9,"#3a3a3a",0,.08,0);K.Tp(.52,.62,"#ffd59a",0,1.9,0,n);if(n)K.lit=[0,2.1,.3]},
+ lamp:(K,T,n)=>{K.Cy(.36,.08,T("#3a3a3a"));K.Cy(.05,1.9,T("#3a3a3a"),0,.08,0);K.Tp(.52,.62,"#ffd59a",0,1.9,0,n);if(n)K.lit=[0,2.1,.3]},
  books:(K,T,n,x)=>{K.B(1.7,2.6,.8,T("#7a4a32"));for(let s=0;s<3;s++){K.B(1.46,.66,.1,"#3a2a22",0,.22+s*.8,.38);const cs=["#d97a8a","#2f6f6a","#e0a040","#3d4f7a","#9fe3cf","#c4512f","#f3efe7"];for(let i=0;i<6;i++)K.B(.17,.42+((i*7+s*3)%3)*.08,.34,cs[(i+s*2)%7],-.6+i*.2+(s%2?.06:0),.24+s*.8,.34)}
   if(x.book)K.B(.5,.62,.1,"#f2d98a",.42,1.84,.5)},
  turntable:(K,T,n,x)=>{K.B(1.6,.95,1.2,T("#5a3a28"));K.B(1.4,.1,1,"#222222",0,.95,0);const d=K.Cy(.46,.05,"#111111",-.12,1.05,0);K.Cy(.16,.06,"#ff9e6b",-.12,1.06,0);const a=K.B(.06,.05,.6,"#bbbbbb",.5,1.08,.05);a.rotation.y=.3;K.Cy(.07,.12,"#bbbbbb",.56,1.05,-.25);if(x.song){const dot=K.B(.1,.03,.1,"#f3efe7",-.12+.28,1.1,0);DZR.spin.push([dot,d.position.x,d.position.z,.28])}},
@@ -6620,15 +6620,18 @@ const DZFB={
  beanbag:(K,T)=>{K.Sp(.82,T("#e0a040"),0,.5,0,0,.66);K.Sp(.5,"#f0c060",0,.86,-.1,0,.5)}};
 /* 벽에 거는 가구. 가운데가 (0,0), 벽에서 앞으로 z */
 const DZWB={
- window:(K,T,n)=>{K.P(1.64,2.1,.1,"#f3efe7");K.P(1.4,1.86,.04,n?"#1d2a5a":"#8fd0ee",0,0,.09,1);K.P(.08,1.86,.06,"#f3efe7",0,0,.1);K.P(1.4,.08,.06,"#f3efe7",0,0,.1);K.P(1.8,.1,.3,"#f3efe7",0,-1.08,0);if(n)K.P(.12,.12,.02,"#ffe9b0",.42,.5,.14,1)},
- clock:(K,T)=>{const a=K.Cy(.66,.14,"#3a2a22",0,-.07,.07);a.rotation.x=Math.PI/2;const f=K.Cy(.54,.04,"#f3efe7",0,-.02,.15);f.rotation.x=Math.PI/2;const s=seoul(),hand=(ang,L,w)=>{const m=K.P(w,L,.03,"#222222",Math.sin(ang)*L/2,Math.cos(ang)*L/2,.17);m.rotation.z=-ang};hand(((s.h%12)+s.m/60)/12*Math.PI*2,.3,.08);hand(s.m/60*Math.PI*2,.44,.05)},
+ window:(K,T,n)=>{K.P(1.64,2.1,.1,T("#f3efe7"));K.P(1.4,1.86,.04,n?"#1d2a5a":"#8fd0ee",0,0,.09,1);K.P(.08,1.86,.06,"#f3efe7",0,0,.1);K.P(1.4,.08,.06,"#f3efe7",0,0,.1);K.P(1.8,.1,.3,"#f3efe7",0,-1.08,0);if(n)K.P(.12,.12,.02,"#ffe9b0",.42,.5,.14,1)},
+ clock:(K,T)=>{const a=K.Cy(.66,.14,T("#3a2a22"),0,-.07,.07);a.rotation.x=Math.PI/2;const f=K.Cy(.54,.04,"#f3efe7",0,-.02,.15);f.rotation.x=Math.PI/2;const s=seoul(),hand=(ang,L,w)=>{const m=K.P(w,L,.03,"#222222",Math.sin(ang)*L/2,Math.cos(ang)*L/2,.17);m.rotation.z=-ang};hand(((s.h%12)+s.m/60)/12*Math.PI*2,.3,.08);hand(s.m/60*Math.PI*2,.44,.05)},
  poster:(K,T,n,x)=>{K.P(1.3,1.9,.05,T("#ff9e6b"));K.P(.94,.9,.03,"#2a130a",0,.3,.05);K.P(.94,.14,.03,"#2a130a",0,-.38,.05);K.P(.6,.14,.03,"#2a130a",-.17,-.62,.05);if(x.film)K.P(.3,.3,.03,"#f2d98a",.2,.3,.08)},
- stars:(K,T,n)=>{K.P(1.96,.04,.04,"#444444",0,.2,.05);[[-.8,0],[-.4,-.2],[0,0],[.4,-.2],[.8,0]].forEach(([a,b])=>K.Sp(.1,"#ffd59a",a,b,.12,n));if(n)K.lit=[0,0,.6]}};
+ stars:(K,T,n)=>{K.P(1.96,.04,.04,"#444444",0,.2,.05);[[-.8,0],[-.4,-.2],[0,0],[.4,-.2],[.8,0]].forEach(([a,b])=>K.Sp(.1,T("#ffd59a"),a,b,.12,n));if(n)K.lit=[0,0,.6]}};
 const DZRWALL=new Set(["window","clock","poster","stars","mirror","neon","frame","wshelf","svshelf","screen","board","hoop"]);
 /* 따로 만들지 않은 가구: 예전 도트 그림의 네모들을 받아 세운 블록으로 */
 function dzRoomRects(id,night){const R=[],p=(a,b,w,h,c)=>{if(typeof c==="string"&&!/^rgba/.test(c)&&w>0&&h>0)R.push([a,b,w,h,c])};
  try{if(window.__PFX&&window.__PFX[id])window.__PFX[id](p,night);else drawFurn({_c:"",set fillStyle(v){this._c=v},get fillStyle(){return this._c},fillRect(a,b,w,h){p(a/4,b/4,w/4,h/4,this._c)}},id,0,0)}catch(e){}return R}
-function dzRoomStd(K,id,night,wall){const R=dzRoomRects(id,night);if(!R.length){if(wall)K.P(1.2,1.2,.1,"#8a8578");else K.B(1.2,1.2,1.2,"#8a8578");return}
+function dzRoomStd(K,id,night,wall){const R=dzRoomRects(id,night),tn=window.__tint;if(!R.length){if(wall)K.P(1.2,1.2,.1,tn||"#8a8578");else K.B(1.2,1.2,1.2,tn||"#8a8578");return}
+ /* 색을 입혔는데 그 가구의 그림에 색 자리가 없으면 가장 넓은 면에 입힌다(2026-12-12: 색을 골라도 달라지지 않는 가구가 없게) */
+ if(tn){window.__tint=null;let R0=[];try{R0=dzRoomRects(id,night)}finally{window.__tint=tn}
+  if(R0.length===R.length&&R.every((r,i)=>r[4]===R0[i][4])){let bi=0;R.forEach((r,i)=>{if(r[2]*r[3]>R[bi][2]*R[bi][3])bi=i});R[bi][4]=tn}}
  const mb=Math.max(...R.map(r=>r[1]+r[3])),D=[],rh=DZR.wr;
  R.forEach((r,i)=>{const [a,b,w,h,c]=r;let d=wall?.12:Math.min(1.5,Math.max(.4,w*.16));
   for(let j=0;j<i;j++){const q=R[j];if(a<q[0]+q[2]&&q[0]<a+w&&b<q[1]+q[3]&&q[1]<b+h)d=Math.max(d,D[j]+(wall?.05:.12))}D.push(d);
@@ -6922,7 +6925,34 @@ function dzRoomActInit(){if(!SL||$("dzRoomActT"))return;const d=$("bDeco");if(!d
  b.onclick=()=>{dzRoomActSet(!dzRoomActOn(),true);try{sfx("tap")}catch{}};const v=lsGet("golmok.roomact");dzRoomActSet(navigator.webdriver?v!=="0":v==="1",false)}
 function dzRoomChatTick(){try{if(!inside)return;const s=$("inTo");if(s)s.classList.toggle("solo",s.options.length<2);const L=$("inLog");if(L&&L.children.length!==DZRF.chat){DZRF.chat=L.children.length;L.scrollTop=L.scrollHeight}}catch(e){}}
 if(SL){try{dzRoomActInit()}catch(e){console.warn(e)}setInterval(dzRoomChatTick,500)}
-try{Object.assign(window.__T8,{dzRoomActSet,dzRoomActOn})}catch{}
+/* ---- 가구 색 바꾸기 (2026-12-12, 도로시의 요청 "방 가구들 색깔 수정도 안돼") ----
+   예전에는 색이 가게에서 산 가구에만, 그것도 새로 놓을 때만 입혀졌다. 처음부터 있던 가구(침대, 소파, 책상 같은 것)와
+   이미 놓은 가구는 색 단추를 눌러도 아무 일이 없었고, 스탠드와 창문과 벽시계처럼 색 자리가 아예 없는 가구도 있었다.
+   이제 (1) 색을 고르고 방 안의 가구를 누르면 그 가구의 색이 바뀐다(다시 놓지 않아도 된다). (2) 가구를 먼저 고르면 그 색으로 놓인다(모든 가구).
+   (3) 색 자리가 없던 가구에도 자리를 만들었다(37t_v27_room). 저장은 예전 그대로다: 가구 줄의 넷째 칸이 색 번호(0이면 적지 않는다) */
+const DZRTN={n:0};
+function dzRoomCell(e){const cv=$("roomCv"),rc=cv.getBoundingClientRect(),px=(e.clientX-rc.left)/rc.width*320,py=(e.clientY-rc.top)/rc.height*240;
+ const c=Math.max(0,Math.min(7,Math.floor(px/40))),r=py<80?0:Math.min(4,1+Math.floor((py-80)/40));if(r===0&&(py<20||py>60))return null;return[c,r]}
+function dzRoomTintSet(c,r,t){const it=ROOM.items.find(x=>x[1]===c&&x[2]===r);if(!it)return null;t=Math.max(0,Math.min(TINTS.length-1,t|0));if((it[3]|0)===t)return it;if(t)it[3]=t;else it.length=3;DZRTN.n++;return it}
+function dzRoomTintUi(){const G=$("tintGrid");if(!G)return;const paint=rmPick==="__tint";
+ /* 색 줄은 방 그림 바로 아래에 둔다: 색을 고르고 스크롤을 올리지 않아도 가구를 누를 수 있게 */
+ const RT=$("roomTools");if(RT&&RT.firstElementChild!==G)RT.prepend(G);
+ G.innerHTML=`<span class="note" style="align-self:center">가구 색</span>`+TINTS.map((t,i)=>`<button class="sw" type="button" data-tint="${i}" aria-pressed="${rmTint===i}" aria-label="${TINTN[i]}" title="${TINTN[i]}" style="background:${t||"#8a6a4e"}"></button>`).join("");
+ let n=$("dzTintNote");if(!n){n=document.createElement("p");n.className="note";n.id="dzTintNote"}if(n.previousElementSibling!==G)G.after(n);
+ n.textContent=paint?`${TINTN[rmTint]} 색을 골랐어요. 방 안의 가구를 누르면 그 가구의 색이 바뀌어요.`:rmPick&&rmPick!=="__rm"?`지금 놓는 가구는 ${TINTN[rmTint]} 색으로 놓여요.`:"색을 고른 뒤 방 안의 가구를 누르면 그 가구의 색이 바뀌어요."}
+if(SL)try{
+ const tintUi278=tintUi;tintUi=function(){tintUi278();const G=$("tintGrid");if(G&&!G.dataset.dz){G.dataset.dz="1";
+   G.onclick=e=>{const b=e.target.closest("[data-tint]");if(!b)return;rmTint=+b.dataset.tint;if(!rmPick||rmPick==="__rm"||rmPick==="__tint")rmPick="__tint";renderMyRoom();try{sfx("tap")}catch{}}}
+  dzRoomTintUi()};
+ const cvClick278=$("roomCv").onclick;
+ $("roomCv").onclick=e=>{if(!rmEdit)return;const q=dzRoomCell(e);
+  if(rmPick==="__tint"){if(!q)return;const it=dzRoomTintSet(q[0],q[1],rmTint);if(!it){toast("색을 바꿀 가구를 눌러요");return}
+   const f=FURN.find(x=>x.id===it[0]);renderMyRoom();toast(`${f?f.n:"가구"}${josa(f?f.n:"가구","을","를")} ${TINTN[rmTint]} 색으로 바꿨어요`);return}
+  const pick=rmPick;cvClick278(e);
+  if(q&&pick&&pick!=="__rm"){const it=ROOM.items.find(x=>x[1]===q[0]&&x[2]===q[1]);if(it&&it[0]===pick&&(it[3]|0)!==rmTint){dzRoomTintSet(q[0],q[1],rmTint);renderMyRoom()}}};
+ const lab=document.querySelector("#roomTools .lab");if(lab)lab.textContent="가구 · 고르고 칸을 눌러요"
+}catch(e){console.warn(e)}
+try{Object.assign(window.__T8,{dzRoomActSet,dzRoomActOn,dzRoomTintSet,dzRoomCell,roomFurn:()=>FURN.map(f=>[f.id,f.w?1:0,f.shop?1:0,f.n]),roomTint:()=>({pick:rmPick,tint:rmTint,edit:rmEdit,n:DZRTN.n}),roomEdit:v=>{rmEdit=!!v;rmPick=null;renderMyRoom()},TINTS,TINTN})}catch{}
 /* ---------- v27.3 집 짓기와 내 건물 돌보기(도로시: "땅이 없어서 다 빨간색 되어서 못 짓는데, 기존 건물 부수고 짓게",
    "지어도 건물 이름 주인이 수정하게 해주고, 그 건물에 안 들어가진대") ----------
    왜 다 빨갰나: 자리 판정(cvSpotOk)의 거리가 예전 축척(지도 1단위 = 3)의 숫자 그대로였다. 지금 거리는 2.5배 커졌고
@@ -7877,7 +7907,7 @@ function dzShowPlay(){if(!dzPgOn()||$("dzShow"))return false;const M=document.cr
 /* 공연 포스터: 벽에 거는 가구. 그림은 디자인팀 의뢰 목록에 있다(docs/DESIGN.md 4-10) */
 /* 공연을 본 사람만 걸 수 있다: 가게 가구처럼 "가진 것"(V9.fu.showpost)이 있어야 가구함에 보인다. 값이 0이라 가게에 나오지 않는다 */
 if(SL&&!FURN.some(f=>f.id==="showpost"))FURN.push({id:"showpost",n:"금요일 공연 포스터",w:1,shop:1,p:0});
-try{DZRWALL.add("showpost");DZWB.showpost=(K,T,n)=>{K.P(1.3,1.9,.05,"#20322a");K.P(1.06,.5,.03,"#ffd84a",0,.52,.05,n?1:0);K.P(.5,.5,.03,"#f5f0e6",0,-.12,.06);K.P(.9,.12,.03,"#f5f0e6",0,-.56,.05);K.P(.6,.1,.03,"#a8502f",0,-.74,.05)}}catch(e){console.warn(e)}
+try{DZRWALL.add("showpost");DZWB.showpost=(K,T,n)=>{K.P(1.3,1.9,.05,T("#20322a"));K.P(1.06,.5,.03,"#ffd84a",0,.52,.05,n?1:0);K.P(.5,.5,.03,"#f5f0e6",0,-.12,.06);K.P(.9,.12,.03,"#f5f0e6",0,-.56,.05);K.P(.6,.1,.03,"#a8502f",0,-.74,.05)}}catch(e){console.warn(e)}
 window.__PFX.showpost=p=>{p(2,1,6,9,"#20322a");p(3,2,4,2,"#ffd84a");p(4,5,2,2,"#f5f0e6");p(3,8,4,1,"#f5f0e6")};
 function dzShowPostPlace(){try{if(!SL)return false;if(!V9.fu||typeof V9.fu!=="object")V9.fu={};V9.fu.showpost=Math.max(1,V9.fu.showpost|0);if(ROOM.items.some(x=>x[0]==="showpost"))return true;for(const c of [3,4,2,5,1,6,0,7])if(!ROOM.items.some(x=>x[1]===c&&x[2]===0)){ROOM.items.push(["showpost",c,0]);saveRoom();return true}}catch(e){console.warn(e)}return false}
 
@@ -9973,7 +10003,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 03:18 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 03:46 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
