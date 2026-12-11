@@ -2259,6 +2259,8 @@ const TUNE={
  },
  /* 자판: 화면 높이가 이만큼 넘게 줄면 자판이 올라온 것으로 본다(gap). 자막 대화에서 지난 줄을 숨기는 화면 높이(short) */
  kbd:{gap:120,short:660},
+ /* 방의 턴테이블에 거는 내 음원 파일(2026-12-11): 받는 크기(MB), 틀 수 있는 파일인지 알아보며 기다리는 시간(ms) */
+ room:{songMB:40,probeMs:6000},
  job:{
   actPerDay:3,                    /* 한 결이 하루에 쌓이는 횟수 */
   offerTotal:4,                   /* 결의 합이 이만큼이면 주민이 일을 권한다. 바이블: 결 하나가 20 (작업 2와 4에서 맞춘다) */
@@ -6851,7 +6853,42 @@ if(SL){
  const dzMusicCan273=dzMusicCan;dzMusicCan=function(){return dzMusicCan273()&&!(inside&&dzRoomSongOn())};
  const dzVolApply273=dzVolApply;dzVolApply=function(){dzVolApply273();dzRoomSongVol()};
  setInterval(()=>{try{if(!inside&&dzRoomSongOn())dzRoomSongStop("guard");/* 방에 있는 동안 곡을 바꾸면 소리도 바뀐다 */else if(inside&&gen&&gen.title!==undefined&&gen.title!==dzRoomSongTitle())startGen()}catch(e){}},1000)}
-try{Object.assign(window.__T8,{DZRF,dzRoomSongOn,dzRoomSongStop,roomSong:()=>({gen:!!gen,playing,paused:audio.paused,homeGen,inside,title:gen?gen.title:null,key:gen?gen.key:null,ms:gen?1:0}),dzRoomTune,dzRoomSongTitle,startGen:()=>startGen(),exitHome:()=>exitHome(),travelOut:()=>{inside=false;insideOwner=null;leaveHome();$("inside").hidden=true}})}catch{}
+/* ---- 턴테이블에 거는 내 음원 파일(2026-12-11, 도로시: "턴테이블에 음원 넣는 것, 파일이 mp3 wav m4a가 아닌 것 같다") ----
+   확인한 것: 고르는 칸이 audio/* 하나로만 열려 있어서 기기마다 다른 창이 떴고, 어떤 파일이든 살펴보지 않고 "저장했어요"라고 했다.
+   고른 파일은 방에 들어와도 저절로 나오지 않았고(오르골 소리만 났다), 재생을 누르면 오르골과 겹쳐 났다. 기기에 저장하지 못해도 알리지 않았다.
+   고친 것: mp3, wav, m4a만 받는다(동네 음악과 같은 칸). 틀 수 있는 파일인지 먼저 열어 보고, 안 되면 까닭을 알린다.
+   내 방에 들어오면 고른 파일이 나온다(오르골은 멈춘다). 파일은 이 기기에만 있고 서버에 올리지 않는다: 놀러 온 친구에게는 지금처럼 곡 제목의 오르골 소리가 난다.
+   "음원 빼기"로 되돌린다. 숫자는 TUNE.room. */
+const DZRSEXT=/\.(mp3|wav|m4a)$/i,DZRSTYPE=/^audio\/(mpeg|mp3|wav|x-wav|wave|mp4|x-m4a|m4a|aac)$/i;
+function dzRoomFileOk(f){return !!f&&(DZRSEXT.test(f.name||"")||DZRSTYPE.test(f.type||""))}
+/* 이 기기에서 틀 수 있는 파일인지 열어 본다 */
+function dzRoomFileProbe(f){return new Promise(res=>{let u="",done=false;const a=new Audio(),fin=v=>{if(done)return;done=true;try{a.removeAttribute("src");a.load()}catch{}try{URL.revokeObjectURL(u)}catch{}res(v)};
+ try{u=URL.createObjectURL(f);a.preload="metadata";a.addEventListener("loadedmetadata",()=>fin(true));a.addEventListener("canplay",()=>fin(true));a.addEventListener("error",()=>fin(false));a.src=u;setTimeout(()=>fin(null),TUNE.room.probeMs)}catch{fin(false)}})}
+/* 기기에 적고, 적혔는지 다시 읽어 본다 */
+async function dzRoomFileKeep(f,name){try{const d=await idb();await new Promise((ok,no)=>{const tx=d.transaction("kv","readwrite");tx.objectStore("kv").put(f,"song");tx.objectStore("kv").put(name,"songName");tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});return !!(await idbGet("song"))}catch{return false}}
+function dzRoomFileMine(){try{return inside&&!insideOwner&&!placeIn}catch{return false}}
+/* 내 방에서 고른 파일을 튼다. 오르골과 동네 음악은 멈춘다 */
+function dzRoomFilePlay(){try{if(!usingFile||!dzRoomFileMine())return false;try{stopGen()}catch{}homeGen=false;try{if(DZM.a&&DZM.playing)DZM.a.pause()}catch{}dzRoomSongVol();playing=true;$("bPlay").textContent="멈춤";
+  const pr=audio.play();if(pr&&pr.catch)pr.catch(()=>{playing=false;try{$("bPlay").textContent="재생"}catch{}DZRF.fileErr=(DZRF.fileErr|0)+1});return true}catch{return false}}
+function dzRoomFileUi(){try{const b=$("dzSongOff"),n=$("songName");if(b)b.hidden=!usingFile;if(n&&SL){if(usingFile){if(!n.dataset.f)n.dataset.f=n.textContent;n.textContent=`내 음원: ${n.dataset.f} · 이 기기의 내 방에서만 들려요. 놀러 온 친구에게는 걸어 둔 곡 제목의 오르골 소리가 나요.`}else{delete n.dataset.f;n.textContent="턴테이블에 걸어 둔 곡 제목의 오르골 소리가 나요. mp3, wav, m4a 파일을 고르면 내 방에서 그 곡이 나와요."}}}catch{}}
+async function dzRoomFilePick(f){if(!f)return false;const mb=TUNE.room.songMB;
+ if(!dzRoomFileOk(f)){toast("mp3, wav, m4a 파일만 걸 수 있어요");return false}
+ if(f.size>mb*1048576){toast(`${mb}MB까지 걸 수 있어요. 이 파일은 ${(f.size/1048576).toFixed(1)}MB예요`);return false}
+ const can=await dzRoomFileProbe(f);if(can===false){toast("이 기기에서 틀 수 없는 파일이에요. 다른 mp3, wav, m4a 파일을 골라 주세요");return false}
+ const nm=String(f.name||"내 음원").replace(/[<>&"']/g,"").slice(0,60),n=$("songName");if(n)delete n.dataset.f;playing=false;useSong(f,nm);const kept=await dzRoomFileKeep(f,nm);dzRoomFileUi();
+ if(dzRoomFileMine())dzRoomFilePlay();toast(kept?"턴테이블에 걸었어요. 이 기기의 내 방에서 들려요":"턴테이블에 걸었어요. 이 화면에서는 기기에 저장할 수 없어서 지금만 들려요");return true}
+async function dzRoomFileOff(){try{audio.pause()}catch{}try{audio.removeAttribute("src");audio.load()}catch{}usingFile=false;playing=false;try{$("bPlay").textContent="재생"}catch{}
+ try{const d=await idb();const tx=d.transaction("kv","readwrite");tx.objectStore("kv").delete("song");tx.objectStore("kv").delete("songName")}catch{}dzRoomFileUi();try{if(inside&&!gen&&dzRoomSongTitle()){startGen();homeGen=true}}catch{}toast("음원을 뺐어요. 다시 오르골 소리가 나요");return true}
+if(SL){try{const F=$("fSong");F.setAttribute("accept",".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/aac");
+  F.onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)dzRoomFilePick(f)};
+  const row=F.closest(".row");if(row&&!$("dzSongOff")){const b=document.createElement("button");b.className="btn";b.id="dzSongOff";b.type="button";b.textContent="음원 빼기";b.hidden=true;b.onclick=()=>dzRoomFileOff();row.append(b)}
+  $("bPlay").onclick=()=>{if(playing||dzRoomSongOn()){try{audio.pause()}catch{}try{stopGen()}catch{}playing=false;homeGen=false;$("bPlay").textContent="재생";try{if(dzMusicCan())dzMusicPlay()}catch{}return}
+   if(usingFile){try{stopGen()}catch{}homeGen=false;try{if(DZM.a&&DZM.playing)DZM.a.pause()}catch{}dzRoomSongVol();playing=true;$("bPlay").textContent="멈춤";audio.play().catch(()=>{playing=false;$("bPlay").textContent="재생";toast("재생할 수 없는 음원이에요")})}
+   else{startGen();playing=true;$("bPlay").textContent="멈춤"}};
+  /* 방에 들어오면: 내 방이고 고른 파일이 있으면 그 파일을 튼다 */
+  const homeSong273=homeSong;homeSong=function(owner){homeSong273.apply(this,arguments);try{dzRoomFileUi();if(!owner&&usingFile)dzRoomFilePlay()}catch(e){DZRF.e=e}};
+  setTimeout(dzRoomFileUi,1500)}catch(e){DZRF.e=e}}
+try{Object.assign(window.__T8,{DZRF,dzRoomFileOk,dzRoomFilePick,dzRoomFileOff,dzRoomFilePlay,dzRoomFileProbe,roomFile:()=>({usingFile,playing,paused:audio.paused,src:!!audio.getAttribute("src"),gen:!!gen,homeGen,accept:$("fSong").getAttribute("accept"),note:$("songName").textContent,off:!$("dzSongOff").hidden,err:String(DZRF.e||"")}),dzRoomSongOn,dzRoomSongStop,roomSong:()=>({gen:!!gen,playing,paused:audio.paused,homeGen,inside,title:gen?gen.title:null,key:gen?gen.key:null,ms:gen?1:0}),dzRoomTune,dzRoomSongTitle,startGen:()=>startGen(),exitHome:()=>exitHome(),travelOut:()=>{inside=false;insideOwner=null;leaveHome();$("inside").hidden=true}})}catch{}
 /* "밖으로" 단추는 예전 exitHome을 직접 물고 있었다. 지금의 exitHome을 부르게 다시 건다 */
 if(SL)try{$("bOut").onclick=()=>exitHome()}catch(e){}
 /* 2) 방의 단추 접기와 대화창(도로시: "듣는 곡, 꽂힌 책, 붙은 포스터 등등 이것들 UI가 불편하니까 얘네도 버튼으로 해서 접었다 피게", "채팅이 불편하고 업데이트가 잘 안된다. UI들이 겹쳐")
@@ -9639,7 +9676,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 02:20 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 02:37 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
