@@ -9014,7 +9014,7 @@ try{Object.assign(window.__T8,{DZLV,dzFrOn,dzPrAlive,dzPrRt,dzPrTick,dzPrNow,dzP
    예전에는 가게에서 산 옷이 예전 2D 인형의 칸(겉옷, 신발, 모자, 가방, 옷의 무늬와 모양)에만 적혔고,
    한 동네 판의 3D 인형은 윗옷과 아래옷의 색만 읽었다. 그래서 겉옷, 신발, 모자와 안경, 가방과 장신구는 사도 보이지 않았고,
    치마와 바지, 줄무늬와 체크도 같은 모양이었다.
-   이제 인형을 세울 때(dzChar) 입은 것을 그 위에 쌓는다. 모양은 납품 모형이 아니라 코드로 쌓은 장난감 블록이다(납품은 docs/DESIGN.md 4-13에 의뢰).
+   이제 인형을 세울 때(dzChar) 입은 것을 그 위에 쌓는다. 모양은 납품 모형이 아니라 코드로 쌓은 장난감 블록이다(납품은 docs/DESIGN.md 4-14에 의뢰).
    저장: 모습(look)에 wt(산 윗옷을 입음), wb(산 아래옷을 입음) 두 칸만 더했다. 나머지 칸(tp, bs, out, ov, shoe, sv, acc, accC, ac2, ac2C)은 예전 그대로다.
    머리에 쓰는 것은 색(accC)이 함께 있을 때만 그린다: 예전 2D 인형 시절의 값이 갑자기 모자로 나타나지 않게 */
 function dzWrOf(L){if(!SL||!L)return null;const acc=L.acc&&L.accC?L.acc:"";if(!(L.wt||L.wb||L.out||L.shoe||acc||L.ac2))return null;
@@ -9204,7 +9204,7 @@ function dzJwVenues(){const F=dzJwForm(V8.job?V8.job.base:"");if(!F||F[0]!=="sta
 const dzJwSongs=()=>TC.filter(c=>c.k==="song").slice(-24).reverse();
 /* 지금 직접 할 수 없는 까닭. 없으면 빈 글 */
 function dzJwStuck(){const b=V8.job?V8.job.base:"",F=dzJwForm(b);if(!F)return "";const f=F[0];
- if((f==="serve"||f==="carry")&&!dzJwClient())return "지금은 밖에 나와 있는 주민이 없어요. 주민이 거리에 나오는 시간에 손님을 받을 수 있어요.";
+ if((f==="serve"||f==="carry")&&!dzJwClient())return S.gu!=="yongsan"?"이태원에 돌아오면 손님을 받을 수 있어요.":"아직 인사를 나눈 주민이 없어요. 거리에서 주민을 만나 인사하면 손님이 생겨요.";
  if(f==="stage"){if(F[2]==="song"&&dzJwSongs().length<TUNE.jwork.tracks)return `곡의 여운이 ${TUNE.jwork.tracks}장 있어야 틀 수 있어요. 방의 턴테이블이나 소리결의 장소에서 곡을 남겨요.`;if(!dzJwVenues().length)return F[3]?"소리결의 장소에 도장이 하나 있어야 자리를 펼 수 있어요.":"도장을 찍은 곳이 하나 있어야 자리를 펼 수 있어요."}
  return ""}
 
@@ -9973,7 +9973,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 02:59 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 03:18 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
