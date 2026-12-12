@@ -84,8 +84,8 @@ body.onmap #cw{display:none}@media(max-width:600px){#cw{width:calc(100vw - 100px
 #tiltB{bottom:0;height:18%;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
 #vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(5,10,20,.55))}
 #bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.bub{position:absolute;transform:translate(-50%,-100%);max-width:200px;padding:7px 11px;border-radius:14px;background:rgba(243,239,231,.94);color:#14201f;font:14px/1.4 var(--ff);box-shadow:0 2px 0 rgba(0,0,0,.25);white-space:normal;text-align:center}
-.bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(243,239,231,.94)}
+.bub{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:200px;padding:7px 11px;border-radius:14px;background:rgba(243,239,231,.94);color:#14201f;font:14px/1.4 var(--ff);box-shadow:0 2px 0 rgba(0,0,0,.25);white-space:normal;text-align:center}
+.bub::after{content:"";position:absolute;left:calc(50% + var(--bx,0px));bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(243,239,231,.94)}
 .tag{position:absolute;transform:translate(-50%,0);font-size:12px;padding:1px 7px;border-radius:9px;background:rgba(10,30,32,.7);color:var(--mint);white-space:nowrap}
 </style>
 <div id="app">
@@ -2261,6 +2261,14 @@ const TUNE={
   aiChoices:[50,100,200,300],     /* 운영자가 고르는 AI 하루 상한의 후보 */
   aiTop:1000                      /* 운영자 문서의 상한이 이보다 크면 이 수로 본다 */
  },
+ /* 거리의 말풍선(2026-12-12): 말한 사람 머리 위에만 뜬다. 화면 밖으로 나가면 화면 끝에 붙여 두지 않고 숨긴다 */
+ bub:{
+  edge:10,                        /* 말한 사람이 화면 끝에서 이만큼(px) 넘게 나가면 말풍선을 숨긴다 */
+  slip:40,                        /* 말풍선이 제자리에서 이만큼(px) 넘게 밀려야 하면 숨긴다 */
+  pad:8,                          /* 화면 끝과 말풍선 사이의 틈(px) */
+  tail:16,                        /* 꼬리가 말풍선 끝에서 떨어져 있어야 하는 길이(px) */
+  low:84                          /* 화면 아래에서 이만큼(px) 위까지는 말풍선이 제자리에 뜬다 */
+ },
  /* 서버 감사(tools/audit.js, 2026-12-12): 날마다의 백업을 읽어 있을 수 없는 값을 가진 계정을 운영자의 "신고 읽기"에 알린다. 막지는 않는다 */
  audit:{
   wonStart:500,                   /* 처음 가진 온 */
@@ -2472,7 +2480,7 @@ const others={};
 
 /* ---------- 말풍선 ---------- */
 const bubLayer=$("bubbles");
-function say(a,text,sec=5){text=clean(text);if(!a.bub){a.bub=document.createElement("div");a.bub.className="bub";bubLayer.appendChild(a.bub)}a.bub.textContent=text;a.bubT=sec;a.bub.style.display=""}
+function say(a,text,sec=5){text=clean(text);if(!a.bub){a.bub=document.createElement("div");a.bub.className="bub";bubLayer.appendChild(a.bub)}a.bub.textContent=text;a.bubT=sec;a.bub.style.display="";a.bubPin=false}
 function tagFor(a,text){if(!a.tag){a.tag=document.createElement("div");a.tag.className="tag";bubLayer.appendChild(a.tag)}a.tag.textContent=text}
 
 /* ---------- 빛과 하늘 ---------- */
@@ -4296,12 +4304,22 @@ async function cvJoin(text,named){const duo=CV.duo;duo.stop=true;duo.on=true;duo
  duo.stop=false;duo.on=false;duo.t=Date.now();CV.focus={id:lines[0].id,t:Date.now()};cvShow(lines[0].id)}
 /* 거리에서의 말풍선 */
 const _cv3=new THREE.Vector3();
+/* 주민의 머리 위가 지금 화면 안인가: 말풍선을 제자리에 띄울 수 있는 자리인가(혼잣말은 보이는 주민만 한다) */
+function cvOnScr(id){try{const q=cvQs().find(q=>q.m.id===id);if(!q||!ccam)return false;const W=cv.clientWidth,H=cv.clientHeight,B=TUNE.bub;_cv3.set(q.sp.position.x,3.9,q.sp.position.z).project(ccam);const x=(_cv3.x*.5+.5)*W,y=(-_cv3.y*.5+.5)*H;return _cv3.z<=1&&x>=-B.edge&&x<=W+B.edge&&y>=150-B.slip&&y<=H-B.low+B.slip}catch{return false}}
 function cvBub(dt){const W=cv.clientWidth,H=cv.clientHeight,hw=Math.min(110,W/2),seen=new Set();
  /* 판이 떠 있으면 말풍선이 판에 반쯤 가려지지 않게 판 위로 올린다. 자리가 없으면 그동안 숨긴다(v24) */
  let shTop=1e9,ts=null;if(SL){const c=cv.getBoundingClientRect(),sh=document.querySelector(".sheet.on");if(sh)shTop=sh.getBoundingClientRect().top-c.top;
   /* 알림 한 줄이 떠 있는 동안에는 말풍선이 그 밑에 깔리지 않게 아래로 내린다. 자리가 없으면 그동안 숨긴다(v24) */
   const t=$("toast");if(t&&t.classList.contains("on")){const r=t.getBoundingClientRect();if(r.width>0)ts={l:r.left-c.left,r:r.right-c.left,t:r.top-c.top,b:r.bottom-c.top}}}
- const put=(a,X,Y,Z,nearMe)=>{if(!a.bub||!a.bub.textContent)return;a.bubT-=dt;if(a.bubT<=0){a.bub.style.display="none";a.bub.textContent="";a.bub.classList.remove("priv");return}_cv3.set(X,Y,Z).project(ccam);const x=(_cv3.x*.5+.5)*W,y=(-_cv3.y*.5+.5)*H;if(_cv3.z>1||(!nearMe&&(x<-60||x>W+60||y>H))){a.bub.style.display="none";return}a.bub.style.display="";a.bub.style.left=clamp(x,hw,W-hw)+"px";let tp=clamp(y,150,Math.max(160,H-270));if(shTop<1e8&&tp>shTop-10){tp=shTop-12;if(tp-a.bub.offsetHeight<96){a.bub.style.display="none";return}}
+ const put=(a,X,Y,Z,nearMe)=>{if(!a.bub||!a.bub.textContent)return;a.bubT-=dt;if(a.bubT<=0){a.bub.style.display="none";a.bub.textContent="";a.bub.classList.remove("priv");return}_cv3.set(X,Y,Z).project(ccam);const x=(_cv3.x*.5+.5)*W,y=(-_cv3.y*.5+.5)*H;
+  /* 말풍선은 말한 사람 머리 위에만 뜬다(도로시: "말풍선이 떠다닌다"). 곁에 있던 주민이 화면 밖으로 나가도 말풍선은 화면 끝에 붙어 남아서, 내가 걸으면 아무도 없는 길 위를 떠다녔다.
+     이태원 판에서 다른 사람의 말풍선은, 말한 사람이 화면 밖이거나 제자리에서 TUNE.bub.slip보다 멀리 밀려야 하면 그동안 숨긴다. 화면 끝에서는 말풍선의 실제 너비만큼만 안으로 들이고 꼬리는 말한 사람을 가리킨다.
+     대화창이 열려 있는 동안(r1chat), 첫날 길을 안내하는 주민의 말(bubPin), 예전 판은 그대로다 */
+  const far=SL&&a!==me&&!a.bubPin&&!document.body.classList.contains("r1chat"),B=TUNE.bub;
+  if(_cv3.z>1||(!nearMe&&(x<-60||x>W+60||y>H))||(far&&(x<-B.edge||x>W+B.edge||y>H+B.edge))){a.bub.style.display="none";return}a.bub.style.display="";
+  let cx=clamp(x,hw,W-hw);if(far){const bw=a.bub.offsetWidth/2,hx=Math.min(hw,bw+B.pad);cx=clamp(x,hx,W-hx);const r=Math.max(0,bw-B.tail);a.bub.style.setProperty("--bx",clamp(x-cx,-r,r)+"px")}else if(a.bub.style.getPropertyValue("--bx"))a.bub.style.removeProperty("--bx");
+  a.bub.style.left=cx+"px";let tp=clamp(y,150,Math.max(160,H-(far?B.low:270)));if(far&&Math.abs(tp-y)>B.slip){a.bub.style.display="none";return}
+  if(shTop<1e8&&tp>shTop-10){if(far&&y>shTop+B.slip){a.bub.style.display="none";return}tp=shTop-12;if(tp-a.bub.offsetHeight<96){a.bub.style.display="none";return}}
   if(ts){const bh=a.bub.offsetHeight,bw=a.bub.offsetWidth/2,cx=clamp(x,hw,W-hw);if(tp-bh<ts.b+4&&tp>ts.t&&cx-bw<ts.r&&cx+bw>ts.l){const dn=ts.b+8+bh;if(dn<=(shTop<1e8?shTop-12:H-270))tp=dn;else{a.bub.style.display="none";return}}}
   a.bub.style.top=tp+"px"};
  for(const q of cvQs()){seen.add(q.a);put(q.a,q.sp.position.x,3.9,q.sp.position.z,Math.hypot(q.m.x-S.mp.x,q.m.y-S.mp.y)<10)}
@@ -4312,7 +4330,8 @@ function cvBub(dt){const W=cv.clientWidth,H=cv.clientHeight,hw=Math.min(110,W/2)
  if(ts){const c=cv.getBoundingClientRect(),hit=b=>{if(!b||!b.textContent||b.style.display==="none")return;const R=b.getBoundingClientRect();if(R.top-c.top<ts.b+2&&R.bottom-c.top>ts.t&&R.left-c.left<ts.r&&R.right-c.left>ts.l)b.style.display="none"};hit(me.bub);for(const q of cvQs())hit(q.a.bub)}
  for(const a of actors)if(!seen.has(a)&&a.bub&&a.bub.textContent){a.bubT-=dt;a.bub.style.display="none";if(a.bubT<=0)a.bub.textContent=""}
  for(const o of Object.values(others))if(o.bub)o.bub.style.display="none"}
-Object.assign(window.__T8,{CV,cvNear,cvTalk,cvDuo,cvJoin,cvSeen,cvMark,cvFresh,cvWhere,cvDuoTick,cvM,npcPrompt,npcGreet,npcInitiative,npcHearV14:npcHear,th,actorsOf:()=>actors});
+Object.assign(window.__T8,{mapSay,sayNear,cvOnScr,/* 점검용: 거리의 주민마다 머리 위의 화면 자리와 말풍선의 자리 */cvBubPts:()=>{const W=cv.clientWidth,H=cv.clientHeight,c=cv.getBoundingClientRect();return cvQs().map(q=>{_cv3.set(q.sp.position.x,3.9,q.sp.position.z).project(ccam);const b=q.a.bub,on=!!(b&&b.textContent&&b.style.display!=="none"&&getComputedStyle(b).display!=="none"),r=on?b.getBoundingClientRect():null;
+ return{id:q.m.id,d:Math.hypot(q.m.x-S.mp.x,q.m.y-S.mp.y),z:_cv3.z,x:(_cv3.x*.5+.5)*W,y:(-_cv3.y*.5+.5)*H,W,H,on,txt:b?b.textContent:"",l:r?r.left-c.left:0,r:r?r.right-c.left:0,t:r?r.top-c.top:0,b:r?r.bottom-c.top:0,bx:b?parseFloat(b.style.getPropertyValue("--bx"))||0:0}})},CV,cvNear,cvTalk,cvDuo,cvJoin,cvSeen,cvMark,cvFresh,cvWhere,cvDuoTick,cvM,npcPrompt,npcGreet,npcInitiative,npcHearV14:npcHear,th,actorsOf:()=>actors});
 
 /* ---------- v15 짓기와 부수기, 나무, 이웃 찾기, 주민의 도구 ---------- */
 for(const k of ["bld","tr","ct","rz"])if(!Array.isArray(V9[k]))V9[k]=[];
@@ -7552,7 +7571,7 @@ function dzFxLog(who,text){try{const L=$("inLog");if(!L)return;const d=document.
 /* 방 안에서 하는 말: 인형의 말풍선, 방의 대화 기록, 주민과의 대화 기록 */
 function dzFxSayIn(text){const f=V9.fx,v=DZFX.vis;if(!f||!text)return;if(v){v.s=text;v.bt=Date.now()+Math.min(12000,5000+text.length*110)}dzFxLog(dzFxName(f.g),text);dzFxThread(f.g,text)}
 /* 거리에서 하는 말: 말풍선과 대화 기록 */
-function dzFxSay(id,text){if(!text)return;try{const a=actors.find(x=>x.def.id===id);if(a)mapSay(a,text,Math.min(9,4+text.length/9))}catch(e){console.warn(e)}dzFxThread(id,text)}
+function dzFxSay(id,text){if(!text)return;try{const a=actors.find(x=>x.def.id===id);if(a){mapSay(a,text,Math.min(9,4+text.length/9));/* 첫날 길을 안내하는 주민의 말("이쪽이에요")은 주민이 화면 밖에 있어도 화면 끝에 보인다 */a.bubPin=true}}catch(e){console.warn(e)}dzFxThread(id,text)}
 
 /* ---- 취향 선반: 벽에 거는 가구 하나. 올려 둔 곡, 책, 영화가 놓이고 가장 나중에 올린 갈래의 색으로 작은 불이 켜진다 ---- */
 if(SL&&!FURN.some(f=>f.id==="tshelf"))FURN.push({id:"tshelf",n:"취향 선반",w:1});
@@ -8333,7 +8352,7 @@ cityOpen=function(m){if(m&&m.t==="dzws"){dzWsOpen(m.id);return}return cityOpen28
 /* ---- 2초마다: 곁을 지날 때의 혼잣말(주민마다 하루 한 번), 주가 바뀌면 거리의 글을 새로 그린다 ---- */
 function dzFkTick(){if(!dzWkOn())return;try{const w=dzWkNo(),d=dzWkDay(),key=w+"|"+dzWkDow();if(DZFK.key!==key){if(DZFK.key)cCx=1e9;DZFK.key=key;dzWsO()}
   if(!S.mp||!cityMode||dzFxOn()||document.body.classList.contains("dzsub")||!dzPgFree())return;if(DZFK.mut.d!==d)DZFK.mut={d,ids:{}};
-  for(const id of DZRES){if(DZFK.mut.ids[id]||!V8.met[id])continue;const n=NPCS.find(q=>q.id===id);let x,y;try{[x,y]=cvPosOf(n,slDi())}catch{continue}if(Math.hypot(x-S.mp.x,y-S.mp.y)>4.5)continue;const low=dzNdLow(id);if(!low)continue;const a=actors.find(q=>q.def.id===id);if(!a)continue;DZFK.mut.ids[id]=low.k;try{mapSay(a,DZNDM[low.k][dzNdTone(id)],5)}catch{}break}}catch(e){DZFK.e=e}}
+  for(const id of DZRES){if(DZFK.mut.ids[id]||!V8.met[id])continue;const n=NPCS.find(q=>q.id===id);let x,y;try{[x,y]=cvPosOf(n,slDi())}catch{continue}if(Math.hypot(x-S.mp.x,y-S.mp.y)>4.5)continue;/* 화면 밖의 주민은 혼잣말을 아낀다: 말풍선을 띄울 자리가 없어 하루 한 번의 말이 그냥 사라진다 */if(!cvOnScr(id))continue;const low=dzNdLow(id);if(!low)continue;const a=actors.find(q=>q.def.id===id);if(!a)continue;DZFK.mut.ids[id]=low.k;try{mapSay(a,DZNDM[low.k][dzNdTone(id)],5)}catch{}break}}catch(e){DZFK.e=e}}
 if(SL)setInterval(dzFkTick,2000);
 try{Object.assign(window.__T8,{DZFK,DZWISH,DZWSOK,DZND,DZNDT,DZNDA,DZNDM,dzWsO,dzWsOf,dzWsState,dzWsPick,dzWsDrop,dzWsCheck,dzWsDone,dzWsTraceOn,dzWsTraces,dzWsStateText,dzWsRow,dzWsOpen,dzWsAbout,dzWsRumorLine,dzWsRumor,dzWsAloneOn,dzWsAt,dzSchAt,dzNdMeals,dzNdBase,dzNdMine,dzNdBoost,dzNd,dzNdAll,dzNdLow,dzNdShake,dzNmO,dzNmFact,dzNmSum,dzFkCard,dzAiO,dzFkTick,
  fkNow:id=>slNow(id),fkCard:d=>slCard(d),fkPrompt:(a,t,n)=>npcPrompt(a,t,n),fkParse:t=>parseNpcText(t),fkCall:(a,t,n,ac)=>npcCall(a,t,n,ac),fkAiNote:(d,c)=>cvAiNote(d,c),fkTurn:id=>slTurn(id),fkSpotOpen:id=>slSpotOpen(id),fkTaste:(...a)=>addTaste(...a),fkErrNew:id=>slErrNew(id),fkErrDone:id=>slErrDone(id),fkNpcCard:id=>npcCard(id),fkGift:id=>dzGift(id),fkCityOpen:m=>cityOpen(m),fkPos:id=>cvPosOf(NPCS.find(q=>q.id===id),slDi()),fkAiNoteEl:()=>renderAiNote()})}catch{}
@@ -10051,7 +10070,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 11:39 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 13:49 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
