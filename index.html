@@ -2243,6 +2243,13 @@ const TUNE={
  },
  /* 모임에 내 것 가져가기 (B7-3, B8-2, 37zq_v28_bring) */
  bring:{keep:6},                  /* 내 문서에 남겨 두는 "가져간 것"의 수(한 모임에 하나) */
+ /* 젖은 길 (B9, 37zr_v28_wet) */
+ wet:{
+  upSec:60,dryMin:20,bootSec:8,   /* 세기 1의 비에 길이 다 젖는 초(세기가 곱해진다), 그친 뒤 다 마르는 분, 처음 날씨를 받는 동안의 초 */
+  tint:[.58,.64,.72],             /* 다 젖은 길에 곱하는 색(빨강, 초록, 파랑) */
+  rip:[0,10,18,28,40],ripMax:40,  /* 세기마다 한 번에 떠 있는 물결의 수 */
+  ripSec:.9,r0:.2,r1:.95,bright:.5 /* 물결 하나가 퍼지는 초, 처음과 끝의 반지름, 밝기 */
+ },
  /* 시즌 1과 회색 걷기 (B10, B11, 37zl_v28_grey) */
  grey:{
   fromDay:3,fromHour:18,          /* 작은 회색: 전입한 지 이만큼째 날의 이 시각(서울)부터. 예전 가입자는 바로 */
@@ -9561,6 +9568,39 @@ document.addEventListener("click",e=>{const t=e.target&&e.target.closest?e.targe
   else if(a==="shop")slSpotOpen(b)}catch(x){DZBG.e=x;console.warn(x)}});
 if(SL)setInterval(()=>{try{dzBgTick()}catch(e){DZBG.e=e}},5200);
 try{Object.assign(window.__T8,{DZBG,DZBGK,DZBGSAY,dzBgOn,dzBgO,dzBgClean,dzBgOf,dzBgMine,dzBgMy,dzBgPub,dzBgSet,dzBgBlock,dzBgPick,dzBgRoles,dzBgTick,bgErr:()=>String(DZBG.e&&(DZBG.e.stack||DZBG.e)||""),bgCard5:d=>slCard5(d),bgNews:id=>slEvNews(id),bgTold:n=>slEvTold(n),bgBlock:sp=>slEvBlock(sp),bgFeed:()=>slEvFeed(),bgPub:()=>slEvPub(),bgSpotOpen:id=>slSpotOpen(id),bgPoster:(t,r)=>{const x=dzPgPosterTex(t,r);return !!(x&&x.image&&x.image.width===192)},bgV8:()=>V8,bgS:()=>S})}catch{}
+/* ---------- v28 젖은 길 (2026-12-13, 최종 바이블 B9 "비가 오면 길이 젖고") ----------
+   지금까지: 비가 오면 빗줄기만 내렸고(37m_v26_precip) 길은 마른 날과 똑같았다.
+   여기서: 비가 오면 길의 색이 차츰 어두워지고(세기가 셀수록 빨리), 빗방울이 떨어진 자리에 동그란 물결이 퍼진다. 비가 그치면 천천히 마른다.
+   들어왔을 때 이미 비가 오고 있으면 길은 처음부터 젖어 있다(막 켠 화면에서 마른 길이 젖어 가는 것은 사실과 다르다).
+   - 길의 색은 길 모형(cChunk.userData.road)의 재질 색에 곱한다. 길의 꼭짓점 색과 저장은 건드리지 않는다.
+   - 물결은 납작한 고리를 한꺼번에 그린다(InstancedMesh). 내 둘레의 길 위에만 놓는다(dzSeg). 집 안, 가게 안, 지도 화면에서는 그리지 않는다.
+   - 화면 단계(SLQ.ql)가 3 이상인 느린 기기에서는 물결을 그리지 않는다(색만 바뀐다).
+   - 눈은 길을 적시지 않는다. 우산과 천막은 임시로 만들지 않았다(디자인팀 의뢰 docs/DESIGN.md 4-17).
+   - 저장하는 값은 없다. 숫자는 TUNE.wet. golmok.wet 을 "0"으로 두면 끈다. 점검은 DZP.force=["비",3]으로 날씨를 정해 놓고 본다. */
+const DZWT={w:0,e:null,m:null,age:null,pos:null,n:0,t0:0,vis:false};
+function dzWetOn(){if(!SL)return false;let v=null;try{v=lsGet("golmok.wet")}catch{}return v!=="0"}
+function dzWetInit(){if(DZWT.m||!CS)return;const T=TUNE.wet,g=new THREE.RingGeometry(.82,1,20);g.rotateX(-Math.PI/2);
+ const m=DZWT.m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}),T.ripMax);
+ DZWT.age=new Float32Array(T.ripMax).fill(-1);DZWT.pos=new Float32Array(T.ripMax*3);const c=new THREE.Color(0,0,0),o=new THREE.Object3D();o.scale.set(0,0,0);o.updateMatrix();
+ for(let i=0;i<T.ripMax;i++){m.setMatrixAt(i,o.matrix);m.setColorAt(i,c)}m.frustumCulled=false;m.visible=false;m.renderOrder=2;CS.add(m)}
+/* 물결 하나를 내 둘레의 길 위에 다시 놓는다. 가까운 길이 없으면 이번에는 쉰다 */
+function dzWetPut(i){const R=clamp(cdist*.5/CK,1.5,7),a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*R,x=S.mp.x+Math.cos(a)*r,y=S.mp.y+Math.sin(a)*r,b=dzSeg(x,y,2.5);if(!b)return false;
+ const j=(Math.random()-.5)*(b.w||1)*.7,px=b.px-Math.sin(b.a)*j,py=b.py+Math.cos(b.a)*j,p=DZWT.pos;p[i*3]=px*CK;p[i*3+1]=hAt(px,py)*CK+.16;p[i*3+2]=py*CK;return true}
+function dzWetRip(dt,lv){const T=TUNE.wet,m=DZWT.m;if(!m)return;const n=lv>0&&(SLQ.ql|0)<3?Math.min(T.ripMax,T.rip[lv]|0):0;DZWT.n=n;m.visible=DZWT.vis=n>0;if(!n)return;
+ const o=dzWetRip.o||(dzWetRip.o=new THREE.Object3D()),c=dzWetRip.c||(dzWetRip.c=new THREE.Color()),A=DZWT.age,p=DZWT.pos,k=clamp(cdist/40,.8,2.2),day=1-.45*nightF();
+ for(let i=0;i<T.ripMax;i++){let a=A[i];if(i>=n){if(a>=0){A[i]=-1;o.scale.set(0,0,0);o.position.set(0,0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)}continue}
+  if(a<0||a>=1){a=dzWetPut(i)?-Math.random()*.5:-1;if(a===-1){A[i]=1;o.scale.set(0,0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);continue}}
+  a+=dt/T.ripSec;A[i]=a;const t=clamp(a,0,1),s=a<0?0:(T.r0+(T.r1-T.r0)*t)*k,f=a<0?0:(1-t)*T.bright*day;o.position.set(p[i*3],p[i*3+1],p[i*3+2]);o.scale.set(s,1,s);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setRGB(f,f,f*1.06))}
+ m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+/* 젖은 정도는 흐른 시간으로 셈한다(화면을 가려 두었다가 돌아와도 그동안 마른 만큼 말라 있다) */
+function dzWetFrame(now,dt){if(!SL||!CS||!cMe)return;const T=TUNE.wet,on=dzWetOn(),w=DZP.force?DZP.force[0]:weather(),lv=DZP.force?DZP.force[1]:wxLv(),rain=on&&w==="비"&&lv>0;
+ if(!DZWT.t0)DZWT.t0=DZWT.last=now;const el=clamp((now-DZWT.last)/1000,0,7200);DZWT.last=now;dt=clamp(+dt||0,0,.1);
+ /* 처음 몇 초는 날씨를 받는 중이다: 그동안은 비가 오면 이미 젖은 것으로, 아니면 마른 것으로 둔다 */
+ if(now-DZWT.t0<T.bootSec*1000)DZWT.w=rain?1:0;else if(rain)DZWT.w=Math.min(1,DZWT.w+el*lv/T.upSec);else DZWT.w=on?Math.max(0,DZWT.w-el/(T.dryMin*60)):0;
+ const road=cChunk&&cChunk.userData?cChunk.userData.road:null;if(road&&road.material&&road.material.color){const k=DZWT.w,c=T.tint;road.material.color.setRGB(1-(1-c[0])*k,1-(1-c[1])*k,1-(1-c[2])*k)}
+ dzWetInit();dzWetRip(dt,rain&&DZP.out?lv:0)}
+const dzPrecipFrame28r=dzPrecipFrame;dzPrecipFrame=function(now,dt){dzPrecipFrame28r(now,dt);try{dzWetFrame(now,dt)}catch(e){DZWT.e=e}};
+try{Object.assign(window.__T8,{DZWT,dzWetOn,dzWetFrame,wetFrame:(n,d)=>dzPrecipFrame(n,d),wetErr:()=>String(DZWT.e&&(DZWT.e.stack||DZWT.e)||""),wetRoad:()=>{const r=cChunk&&cChunk.userData?cChunk.userData.road:null;return r&&r.material&&r.material.color?[r.material.color.r,r.material.color.g,r.material.color.b]:null},wetRips:()=>{const A=DZWT.age||[],p=DZWT.pos||[],out=[];for(let i=0;i<A.length;i++)if(A[i]>=0&&A[i]<1)out.push([p[i*3]/CK,p[i*3+2]/CK,A[i]]);return out},wetSeg:(x,y,R)=>dzSeg(x,y,R)})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -10151,7 +10191,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-13 01:17 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-13 01:43 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
