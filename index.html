@@ -58,7 +58,7 @@ body:has(.sheet.on) #cw,body:has(#inside:not([hidden])) #cw,body:has(#maker:not(
 #npcCap{position:fixed;left:50%;top:max(118px,calc(env(safe-area-inset-top) + 118px));transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100vw - 32px));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #npcCap div{background:rgba(246,238,226,.96);color:#2a2320;border-radius:16px;padding:8px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.3);animation:capIn .25s ease}
 #npcCap b{color:#b3402f;margin-right:6px}@keyframes capIn{from{opacity:0;transform:translateY(-6px)}}
-#inSong{margin:6px 0 0;font-size:13px}#inSong a{color:#9fe3cf}
+#inSong{margin:6px 0 0;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 8px}#inSong:empty{display:none}#inSong span{display:inline-flex;align-items:center;gap:4px}#inSong b{min-width:0;overflow-wrap:anywhere}#inSong a{color:#9fe3cf}
 .apps .more{display:none}.apps.all .more{display:flex}
 .idc h3{margin:0 0 2px;font-size:13px;letter-spacing:.12em;opacity:.8}.idc .nm{font-size:22px;font-weight:700}.idc .row2{display:flex;gap:12px;align-items:center}
 .idc canvas{width:64px;height:84px;border-radius:12px;background:rgba(0,0,0,.25);image-rendering:pixelated}
@@ -213,7 +213,7 @@ body.onmap #cw{display:none}@media(max-width:600px){#cw{width:calc(100vw - 100px
 .npc{display:flex;gap:10px;align-items:center;padding:8px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;text-align:left}
 .npc canvas{width:36px;height:48px;image-rendering:pixelated;flex:none}
 .npc b{display:block;font-family:var(--ff);font-size:16px}.npc span{font-size:12px;color:var(--dim)}
-input[type=range]{width:100%;accent-color:var(--apr);height:32px}
+input[type=range]{width:100%;accent-color:var(--apr);height:32px}#vol{height:44px}
 .doll{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
 .doll canvas{width:120px;height:160px;image-rendering:pixelated;background:repeating-conic-gradient(rgba(255,255,255,.06) 0 25%,transparent 0 50%) 0 0/16px 16px;border-radius:12px}
 .note{font-size:12px;color:var(--dim);margin-top:8px}
@@ -839,7 +839,7 @@ body.sl.dzsub #cvHead{position:fixed;left:12px;right:12px;top:max(46px,calc(env(
 body.sl.dzsub #cvHead .face{flex:none;min-width:44px;order:0;margin-right:-4px;z-index:1;background:var(--tint);box-shadow:0 0 0 3px var(--gr)}
 body.sl.dzsub #cvHead>span:not(.face){order:1;flex:0 1 auto;min-width:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;background:var(--gr);color:var(--ink);border-radius:24px;padding:5px 14px 5px 30px;margin-left:-22px;min-height:44px;box-shadow:var(--shd);box-sizing:border-box}
 body.sl.dzsub #cvName{font:800 15px/1.2 var(--ff);grid-column:1;grid-row:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.sl.dzsub #cvRole{font:500 11px/1.3 var(--ff);color:var(--sub);grid-column:1;grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.sl.dzsub #cvRole{font:500 11px/1.3 var(--ff);color:var(--sub);grid-column:1;grid-row:2;white-space:normal;overflow-wrap:anywhere}
 body.sl.dzsub #cvAi{grid-column:2;grid-row:1/3;font-size:0;border:1.5px solid var(--ln);border-radius:8px;padding:2px 6px;color:var(--ink)}
 body.sl.dzsub #cvAi::before{content:attr(data-t)!important;font:700 11px/1.3 var(--ff)}
 body.sl.dzsub #cvAi:empty{display:none}
@@ -971,7 +971,7 @@ body.sl.dzsub #dzMus,body:has(#gate:not([hidden])) #dzMus,body:has(#load) #dzMus
 .dzftabs button[aria-selected="true"]{background:var(--green);color:var(--ongreen)}
 .dzfrow{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;margin:6px 0;padding:8px 12px;border:1px solid var(--ln);border-radius:14px;background:var(--gr);color:var(--ink);font-family:var(--ff);text-align:left;cursor:pointer}
 .dzfrow .ci{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--green);border:1px solid var(--ln)}
-.dzfrow .t{flex:1;min-width:0;display:grid;gap:2px}.dzfrow .t b{font-size:15px;font-weight:800}.dzfrow .t small{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dzfrow .t{flex:1;min-width:0;display:grid;gap:2px}.dzfrow .t b{font-size:15px;font-weight:800}.dzfrow .t small{font-size:12px;color:var(--sub);line-height:1.35}
 .dzfrow .m{flex:none;font-size:12px;font-weight:700;color:var(--green);white-space:nowrap}
 .dzpin.fac{flex-direction:column;gap:1px;transform:translate(-50%,-10px)}
 .dzpin.fac i{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink);background:var(--gr);color:var(--ink)}
@@ -3701,7 +3701,7 @@ const PLACES={cafe:{n:"카페",i:"☕",d:"커피 향이 나요. 창가 자리가
  gym:{n:"체육관",i:"🏋️",d:"매트와 러닝머신, 작은 골대가 있어요.",w:1,f:2,it:[["window",1,0],["hoop",6,0],["tread",1,2],["tread",3,2],["mat",5,3],["mat",2,4],["clock",4,0]]},
  center:{n:"주민센터",i:"🏛️",d:"전입신고와 게시판, 신고함이 여기 있어요.",w:2,f:0,it:[["board",1,0],["clock",4,0],["window",6,0],["desk2",2,1],["desk2",5,1],["plant",0,3],["sofa",6,3]]},
  store:{n:"편의점",i:"🏪",d:"늦게까지 불이 켜져 있어요.",w:1,f:0,it:[["fridge",0,0],["fridge",1,0],["shelfx",3,0],["shelfx",5,0],["counter",6,2],["racks",1,2],["racks",3,3]]},
- diner:{n:"식당",i:"🍲",d:"오늘의 메뉴 냄새가 골목까지 나요.",w:0,f:2,it:[["stove",1,0],["stove",2,0],["window",5,0],["counter",1,1],["tablex",1,3],["tablex",4,3],["tablex",6,2]]}};
+ diner:{n:"식당",i:"🍲",d:"오늘의 메뉴 냄새가 거리까지 나요.",w:0,f:2,it:[["stove",1,0],["stove",2,0],["window",5,0],["counter",1,1],["tablex",1,3],["tablex",4,3],["tablex",6,2]]}};
 const PKEYS=Object.keys(PLACES);
 function enterPlace(k,di){const P=PLACES[k],D=DONGS[di]||DONGS[vIdx];if(!P||inside)return;const wasMap=mapMode;if(mapMode)setMapMode(false);
  placeIn={k,di,map:wasMap,rid:("pl_"+(S.gu||"x")+"_"+di+"_"+k),room:{_p:1,w:P.w%WALLS.length,f:P.f%FLOORS.length,items:P.it}};
@@ -3983,7 +3983,7 @@ Object.assign(PLACES,{
  gym:{n:"체육관",i:"🏋️",d:"매트와 러닝머신, 작은 골대가 있어요.",w:1,f:2,it:[["mirror",0,0],["mirror",1,0],["window",3,0],["clock",4,0],["hoop",6,0],["tread",0,1],["tread",1,1],["tread",2,1],["bench",4,1],["mat",0,3],["mat",1,3],["mat",2,3],["mat",4,4],["bigplant",7,1],["speaker",7,4],["bench",6,3]]},
  center:{n:"주민센터",i:"🏛️",d:"전입신고와 게시판, 신고함이 여기 있어요.",w:2,f:0,it:[["board",0,0],["board",1,0],["clock",4,0],["frame",5,0],["window",6,0],["desk2",2,1],["desk2",3,1],["desk2",5,1],["cabinet",7,1],["bigplant",0,2],["sofa",0,4],["sofa",1,4],["sofa",5,4],["vase",3,3],["rug",3,4],["bigplant",7,4]]},
  store:{n:"편의점",i:"🏪",d:"늦게까지 불이 켜져 있어요.",w:1,f:0,it:[["fridge",0,0],["fridge",1,0],["fridge",2,0],["neon",4,0],["shelfx",6,0],["shelfx",7,0],["racks",0,2],["racks",1,2],["racks",2,2],["counter",6,2],["racks",0,3],["racks",1,3],["racks",2,3],["cart",4,4],["crate",7,4],["tablex",5,4]]},
- diner:{n:"식당",i:"🍲",d:"오늘의 메뉴 냄새가 골목까지 나요.",w:0,f:2,it:[["stove",0,0],["stove",1,0],["stove",2,0],["frame",4,0],["window",5,0],["window",6,0],["counter",0,1],["counter",1,1],["counter",2,1],["tablex",4,2],["tablex",6,2],["tablex",1,3],["tablex",4,4],["tablex",6,4],["bigplant",7,1],["vase",3,3]]},
+ diner:{n:"식당",i:"🍲",d:"오늘의 메뉴 냄새가 거리까지 나요.",w:0,f:2,it:[["stove",0,0],["stove",1,0],["stove",2,0],["frame",4,0],["window",5,0],["window",6,0],["counter",0,1],["counter",1,1],["counter",2,1],["tablex",4,2],["tablex",6,2],["tablex",1,3],["tablex",4,4],["tablex",6,4],["bigplant",7,1],["vase",3,3]]},
  furn:{n:"가구 공방",i:"🪑",d:"나무 냄새가 나요. 디자이너가 오늘의 가구를 내놨어요.",w:0,f:0,it:[["wshelf",0,0],["frame",1,0],["mirror",3,0],["window",5,0],["wshelf",7,0],["bench",0,1],["lumber",1,1],["easel",3,1],["counter",6,1],["sofa",0,3],["kotatsu",2,3],["wardrobe",4,2],["vanity",5,3],["piano",7,3],["bigplant",7,1],["lamp",3,4],["tv",1,4]]},
  mart:{n:"마트",i:"🛒",d:"선물과 간식, 꽃이 있어요.",w:1,f:0,it:[["fridge",0,0],["fridge",1,0],["neon",3,0],["shelfx",5,0],["shelfx",6,0],["shelfx",7,0],["crate",0,1],["crate",1,1],["crate",2,1],["counter",6,2],["racks",0,3],["racks",1,3],["racks",2,3],["vase",4,3],["cart",4,4],["cart",5,4],["crate",7,4]]},
  cloth:{n:"옷가게",i:"👗",d:"매일 새 옷이 들어와요.",w:2,f:2,it:[["mirror",0,0],["wshelf",1,0],["neon",3,0],["wshelf",5,0],["mirror",7,0],["hanger",0,1],["hanger",1,1],["hanger",2,1],["mannequin",4,1],["counter",6,1],["hanger",0,3],["hanger",1,3],["mannequin",3,3],["mannequin",4,3],["sofa",6,3],["rug",3,4],["bigplant",7,4]]},
@@ -5005,7 +5005,7 @@ function slHomeOpen(id){const o=sl(),n=NPCS.find(q=>q.id===id);if(!SL||!n||!o.mv
 Object.assign(window.__T8,{SLCARRY,SLMEET,SLASK,SLDONE,SLROOM,SLCALL,SLAGAIN,SLTHANK,slErrAsk,slErrK,slErrLabel,slErrNew,slErrGive,slErrAt,slErrTaste,slErrDoneLine,slCard3,slHomeOpen,slErrBtn,slErrGo,slTasteAfter,slAskNote,slErrOkText,slErrShort,today10,FURN});
 /* ---------- v20: 옥탑 입주. 빈 땅을 찾는 대신 건물의 옥탑방에 산다 ---------- */
 /* 동네 여섯 곳. 지명만 쓴다. [아이디, 이름, 가운데 x, y, 한 줄] */
-const SLZ=[["hbc","해방촌",54,102,"남산 아래 언덕 동네예요. 시장 지붕과 옥상 상영회가 가까워요"],["grd","경리단길",84,124,"오르막을 따라 카페와 맥줏집이 이어져요"],["nsp","녹사평",60,172,"육교와 헌책방, 공원 담장 길이 있는 초입이에요"],["itw","이태원",120,178,"세계 음식 거리와 가구 거리 사이의 골목이에요"],["usd","우사단로",176,200,"사원 아래로 계단과 옥상이 이어지는 언덕이에요"],["hnm","한남동",188,138,"미술관과 공연장, 편집숍이 모인 길이에요"],["nms","남산 자락",134,97,"식물원 입구와 언덕 전망이 있는 조용한 자락이에요"]];
+const SLZ=[["hbc","해방촌",54,102,"남산 아래 언덕 동네예요. 시장 지붕과 옥상 상영회가 가까워요"],["grd","경리단길",84,124,"오르막을 따라 카페와 맥줏집이 이어져요"],["nsp","녹사평",60,172,"육교와 헌책방, 공원 담장 길이 있는 초입이에요"],["itw","이태원",120,178,"세계 음식 거리와 가구 거리 사이의 동네예요"],["usd","우사단로",176,200,"사원 아래로 계단과 옥상이 이어지는 언덕이에요"],["hnm","한남동",188,138,"미술관과 공연장, 편집숍이 모인 길이에요"],["nms","남산 자락",134,97,"식물원 입구와 언덕 전망이 있는 조용한 자락이에요"]];
 /* 주민이 권하는 동네와 이유(인물 카드에 들어간다) */
 const SLZREC={sachi:["itw","가게를 닫고 걸어서 재즈 클럽에 갈 수 있다"],saemok:["usd","옥상에서 연습해도 뭐라 하는 사람이 없다"],ami:["grd","아침마다 빵 굽는 냄새가 올라온다"],pyeongsan:["nsp","공원 담장 길의 나무가 좋다"],aeseon:["hbc","옥상에 빨래가 제일 잘 마른다"]};
 /* 옥상에 놓는 것: [아이디, 이름, 값, 한 줄] */
@@ -8526,7 +8526,7 @@ function dzCfBrowse(kind){const A=dzCfAll(),ks=Object.keys(DZWKD).filter(k=>k!==
 function dzCfPlay(id){const w=dzCfAll().M.get(id);if(!w||w.k!=="mix")return false;const o=dzCfO();o.mix={id,at:Date.now()};saveV9();dzCfUse(id);dzCfSave();try{sfx("ok")}catch{}
  toast(`${w.mine?"내":w.nm+"의"} 선곡표 〈${w.t}〉${josa(w.t,"을","를")} 방에 걸었어요`);try{if(inside&&!insideOwner)$("inNote").textContent=`방에 선곡표 〈${w.t}〉${josa(w.t,"이","가")} 걸려 있어요.`}catch{}return true}
 /* 방 안의 "선곡표" 단추: 내 방이면 걸린 것과 고르기, 남의 방이면 그 방에 걸린 것 */
-function dzCfMixRoom(){let ow=null;try{ow=inside?insideOwner:null}catch{}const A=dzCfAll(),cur=ow?String((S.players[ow]||{}).mx||""):((dzCfO().mix||{}).id||""),w=A.M.get(cur);
+function dzCfMixRoom(){let ow=null;try{ow=inside?insideOwner:null}catch{}try{$("inPick").hidden=true}catch{}const A=dzCfAll(),cur=ow?String((S.players[ow]||{}).mx||""):((dzCfO().mix||{}).id||""),w=A.M.get(cur);
  if(ow){if(w)return dzCfDo(w.id);cvSheet("선곡표",`${slEvNm(ow)}의 방`,`<p class="note">이 방에는 아직 걸린 선곡표가 없어요.</p>`);$("cellBody").onclick=null;return false}
  const L=A.L.filter(x=>x.k==="mix"&&x.id!==cur).slice(0,16);cvSheet("선곡표","내 방",`${w?`<div class="lab">지금 걸린 것</div><div class="dzbdcard"><span><b>${esc(w.t)}</b><small>${dzCfHead(w)}</small></span><div><button class="btn" data-cf="use:${esc(w.id)}">열어 보기</button></div></div>`:`<p class="note">방에 걸린 선곡표가 아직 없어요.</p>`}<div class="lab">걸 수 있는 선곡표</div>${L.length?L.map(x=>`<div class="dzbdcard"><span><b>${esc(x.t)}</b><small>${dzCfHead(x)}</small></span><p class="note">${esc(dzCfSum(x))}</p><div><button class="btn" data-cf="use:${esc(x.id)}">열어 보기</button></div></div>`).join(""):`<p class="note">${w?"동네에 다른 선곡표는 아직 없어요.":"동네에 아직 선곡표가 없어요. DJ 일을 하면 짤 수 있어요."}</p>`}`);$("cellBody").onclick=null;return true}
 /* 도면 받기: 가구함에 들어온다. 방에 놓고 저장하면 쓴 것으로 센다 */
@@ -9510,8 +9510,8 @@ function openProfile(id){const p=S.players[id]||{};const t=p.taste?.top||{};cons
  $("idBody").innerHTML=`<div class="idc"><span class="stamp">${esc(GU_N[p.home]||"서울")} 주민</span><h3>${typeof SL!=="undefined"&&SL?"이태원 주민증":"골목 주민증"}</h3><div class="row2"><canvas id="idCv" width="96" height="128"></canvas><div><div class="nm">${esc(nm)}</div><div class="note">${esc(GU_N[p.home]||"")} ${esc(p.dong||"")} · ${esc(String(p.job||"새로 이사 온 사람").slice(0,24))}</div>${cp!=null?`<div class="note">나와의 취향 궁합 ${cp}%</div>`:""}</div></div><ul><li>🎧 ${esc(t.song||"아직 없음")}</li><li>📖 ${esc(t.book||"아직 없음")}</li><li>🎬 ${esc(t.film||"아직 없음")}</li></ul></div><div class="lab">최근 여운</div>${rec||`<div class="note">아직 나눈 여운이 없어요</div>`}`+profTools(id,nm);
  try{drawDoll($("idCv"),cleanLook(p.look)||meDef,0)}catch{}bindProf(id,nm);try{profMore(id,nm)}catch(e){console.warn(e)}try{dzFrProf(id)}catch(e){}}
 function homeSong(owner){const E=$("inSong");if(!E)return;let title="",url="",who="우리 집";if(owner){const p=S.players[owner]||{};who=String(p.name||"친구").slice(0,10)+"의 집";const c=(p.taste?.recent||[]).filter(x=>x.k==="song").slice(-1)[0];title=p.taste?.top?.song||c?.t||"";url=c&&c.t===title?safeUrl(c.u):""}else{const top=idCard()?.top?.song,c=(top&&TC.filter(x=>x.k==="song"&&x.t===top).slice(-1)[0])||(!top&&TC.filter(x=>x.k==="song").slice(-1)[0])||null;title=top||c?.t||"";url=c?.u||""}
- if(!title){E.textContent=owner?"":"♪ 턴테이블을 눌러 좋아하는 한 곡을 걸어 보세요";return}
- const link=url||TK[0].find(title);E.innerHTML=`♪ 지금 ${esc(who)} 턴테이블 · <b>${esc(String(title).slice(0,40))}</b> · <a href="${esc(link)}" target="_blank" rel="noopener">${url?esc(srcOf(url))+"에서 듣기":"Spotify에서 듣기"}</a>`;
+ if(!title){if(owner)E.textContent="";else E.innerHTML=`<span>${ic("music",14)}턴테이블을 눌러 좋아하는 한 곡을 걸어 보세요</span>`;return}
+ const link=url||TK[0].find(title);E.innerHTML=`<span>${ic("music",14)}지금 ${esc(who)} 턴테이블</span><b>${esc(String(title).slice(0,40))}</b><a href="${esc(link)}" target="_blank" rel="noopener">${url?esc(srcOf(url))+"에서 듣기":"Spotify에서 듣기"}</a>`;
  try{if(!playing&&typeof gen!=="undefined"&&!gen){startGen();homeGen=true}}catch{}}
 let homeGen=false;
 
@@ -10070,7 +10070,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 13:49 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-13 00:59 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
