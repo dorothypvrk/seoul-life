@@ -1507,6 +1507,12 @@ body.dzsub #dzGrBar{display:none}
 .dzpbR small{display:block;color:var(--sub);margin:0 0 8px}
 .dzpbR .row{margin:0}
 .dzpbR .im img{max-width:100%;border-radius:12px;margin-top:8px}
+/* 살펴볼 계정(서버 감사, 2026-12-12): 신고의 줄과 같은 모양, 단추는 없다 */
+.dzpbAu{border:1.5px solid var(--ln);border-radius:16px;background:var(--gr);padding:12px;margin:0 0 10px}
+.dzpbAu .t{display:flex;align-items:baseline;gap:8px;margin:0 0 4px}
+.dzpbAu .t span{font-size:12px;font-weight:700;color:var(--brick)}
+.dzpbAu .t em{margin-left:auto;font-style:normal;font-size:12px;color:var(--sub)}
+.dzpbAu p{margin:0;white-space:pre-wrap;word-break:break-word}
 
 /* 옷장과 옷가게의 온몸 인형(2026-12-11) */
 .dzwrpv{width:96px;height:128px;flex:none;border-radius:16px;background:var(--tint);cursor:pointer}
@@ -1747,12 +1753,14 @@ const segs=p=>String(p).split("/");
 const mustDoc=p=>{const a=segs(p);if(a.length%2||a.some(x=>!x))throw new TypeError("document path needs an even number of segments: "+p)};
 const mustCol=p=>{const a=segs(p);if(a.length%2===0||a.some(x=>!x))throw new TypeError("collection path needs an odd number of segments: "+p)};
 const E=e=>{const x=new Error(e&&e.message||"db");x.code=code(e).replace(/-/g,"_");return x};
-const pack=d=>({j:JSON.stringify(d===undefined?null:d),t:Date.now()});
-const unpack=d=>{if(!d)return {};if(typeof d.j==="string"){try{return JSON.parse(d.j)||{}}catch{return {}}}return d};
+/* 공개 문서(players/<계정>)의 닉네임은 바깥 칸(name)에 한 번 더 적는다(2026-12-12): 규칙은 j 안을 읽지 못하므로, 이 칸으로 "한 번 정한 닉네임은 바꾸지 못한다"를 서버가 지킨다.
+   읽을 때는 바깥 칸이 이긴다(j 안의 이름만 바꿔 적어도 남에게는 처음 정한 닉네임으로 보인다). 밑줄로 시작하는 운영자 문서에는 붙이지 않는다 */
+const pack=(d,p)=>{const o={j:JSON.stringify(d===undefined?null:d),t:Date.now()};if(p&&/^players\/[^_\/][^\/]*$/.test(p)&&d&&typeof d.name==="string")o.name=d.name;return o};
+const unpack=d=>{if(!d)return {};if(typeof d.j==="string"){let v;try{v=JSON.parse(d.j)||{}}catch{return {}}if(typeof d.name==="string"&&v&&typeof v==="object"&&!Array.isArray(v))v.name=d.name;return v}return d};
 const snapDoc=s=>({exists:s.exists(),data:()=>unpack(s.data()),metadata:{fromCache:!!(s.metadata&&s.metadata.fromCache)}});
 const db={
  doc:p=>{mustDoc(p);const r=D(p);return{
-  set:async d=>{try{await FB.setDoc(r,pack(d))}catch(e){throw E(e)}},
+  set:async d=>{try{await FB.setDoc(r,pack(d,p))}catch(e){throw E(e)}},
   get:async()=>{try{return snapDoc(await FB.getDoc(r))}catch(e){throw E(e)}},
   delete:async()=>{try{await FB.deleteDoc(r)}catch(e){throw E(e)}},
   onSnapshot:(cb,ecb)=>FB.onSnapshot(r,s=>cb(snapDoc(s)),e=>{if(ecb)ecb(E(e))}),
@@ -2248,9 +2256,21 @@ const TUNE={
  pub:{
   repHours:24,                    /* 신고를 살펴보는 기준 시간(초안: 기획자가 정한다). 넘긴 신고는 운영자의 화면에 따로 센다 */
   repFresh:10,                    /* 운영자의 살펴볼 신고 수를 다시 세는 사이(분) */
+  repWait:4000,                   /* 신고 읽기: 이 기기에 남아 있던 답이 먼저 왔을 때 서버의 답을 기다리는 시간(ms) */
   nickWait:6000,                  /* 가입할 때 닉네임 명부의 답을 기다리는 시간(ms). 넘으면 가입을 막지 않고 지나간다 */
   aiChoices:[50,100,200,300],     /* 운영자가 고르는 AI 하루 상한의 후보 */
   aiTop:1000                      /* 운영자 문서의 상한이 이보다 크면 이 수로 본다 */
+ },
+ /* 서버 감사(tools/audit.js, 2026-12-12): 날마다의 백업을 읽어 있을 수 없는 값을 가진 계정을 운영자의 "신고 읽기"에 알린다. 막지는 않는다 */
+ audit:{
+  wonStart:500,                   /* 처음 가진 온 */
+  wonDay:400,wonOnce:1500,        /* 하루에 벌 수 있는 온의 넉넉한 위, 한 번씩만 받는 것(도장, 장면, 기념품)의 넉넉한 합 */
+  spotMax:32,                     /* 이태원의 장소 수. IT.spots의 수와 같아야 한다(run36이 본다) */
+  bldMax:5,                       /* 건물 수 */
+  nickMax:2,                      /* 닉네임 명부에 한 계정이 가질 수 있는 줄(둘째 계정까지) */
+  stageMax:10,stage4Days:3,       /* 단계의 끝, 4단계(단골)는 사흘째부터 열린다 */
+  slackDays:1,                    /* 날 수를 견줄 때 봐주는 여유 */
+  keep:60,why:6                   /* 운영자 문서에 싣는 계정 수, 한 계정에 싣는 까닭의 수 */
  },
  /* 접속 중 판정(2026-12-11). 모두 초 */
  live:{
@@ -8961,10 +8981,18 @@ async function dzPbWipe(){if(DZPB.busy||DZPB.gone)return false;DZPB.busy=1;const
  try{cvSheet("기록을 지웠어요","처음 화면으로 돌아가요",`<p class="note">화면이 바뀌지 않으면 이 창을 닫고 다시 열어 주세요.</p>`)}catch(e){DZPB.e=e}
  setTimeout(()=>{try{if(dzOut()&&cap.user&&cap.user.signOut)cap.user.signOut();else location.reload()}catch{try{location.reload()}catch{}}},600);return true}
 /* 운영자: 신고 읽기 */
-function dzPbRepLoad(){return new Promise(res=>{const db=cap.db;if(!db){res(null);return}let done=false,un=null;const fin=v=>{if(done)return;done=true;try{un&&un()}catch{}res(v)};
- try{un=db.collection("reports").onSnapshot(q=>{const L=[];for(const d of q.docs||[]){const v=d.data()||{};for(const r of Array.isArray(v.list)?v.list:[]){if(!r||typeof r!=="object")continue;
+function dzPbRepLoad(){return new Promise(res=>{const db=cap.db;if(!db){res(null);return}let done=false,un=null,late=0;const fin=v=>{if(done)return;done=true;clearTimeout(late);try{un&&un()}catch{}res(v)};
+ try{un=db.collection("reports").onSnapshot(q=>{const L=[];let au=null;for(const d of q.docs||[]){const v=d.data()||{};if(String(d.id)==="_audit"){au=v;continue}for(const r of Array.isArray(v.list)?v.list:[]){if(!r||typeof r!=="object")continue;
     L.push({uid:String(d.id),at:+r.at||0,from:String(r.from||"").slice(0,12),name:String(r.name||"").slice(0,12),why:String(r.why||"").slice(0,20),text:String(r.text||"").slice(0,500),img:r.img?String(r.img).slice(0,80):""})}}
-   L.sort((a,b)=>b.at-a.at);fin(L)},()=>fin(null))}catch(e){DZPB.e=e;fin(null)}setTimeout(()=>fin(null),10000)})}
+   L.sort((a,b)=>b.at-a.at);const A=dzPbAudClean(au),use=()=>{DZPB.audit=A;fin(L)};
+   /* 이 기기에 남아 있던 답이 먼저 오면(방금 닫았다 다시 연 때) 서버의 답을 잠깐 기다린다. 오지 않으면 있던 것으로 보여 준다 */
+   if(q.metadata&&q.metadata.fromCache){clearTimeout(late);late=setTimeout(use,TUNE.pub.repWait)}else{clearTimeout(late);use()}},()=>fin(null))}catch(e){DZPB.e=e;fin(null)}setTimeout(()=>fin(null),10000)})}
+/* 서버 감사(tools/audit.js)가 reports/_audit 에 적어 둔 "살펴볼 계정". 날마다의 백업에서 있을 수 없는 값이 보인 계정이다. 막지는 않는다 */
+function dzPbAudClean(v){if(!v||typeof v!=="object"||!Array.isArray(v.found))return null;
+ return{at:+v.at||0,n:+v.n||0,hit:+v.hit||0,more:+v.more||0,found:v.found.filter(x=>x&&typeof x==="object").slice(0,TUNE.audit.keep).map(x=>({nick:String(x.nick||"").slice(0,12),join:String(x.join||"").slice(0,5),src:String(x.src||"").slice(0,4),why:(Array.isArray(x.why)?x.why:[]).slice(0,TUNE.audit.why).map(t=>String(t).slice(0,120))}))}}
+function dzPbAudHtml(){const a=DZPB.audit;if(!a)return dzOut()?`<div class="lab">살펴볼 계정</div><p class="note" id="dzPbAu">서버 감사 기록이 아직 없어요. 날마다의 백업이 돌면 여기에 보여요.</p>`:"";
+ const s=seoul(a.at),when=a.at?`${s.date.slice(5)} ${String(s.h).padStart(2,"0")}:${String(s.m).padStart(2,"0")}`:"모름";
+ return `<div class="lab">살펴볼 계정</div><p class="note" id="dzPbAu">서버 감사(${when})가 ${a.n}명의 기록을 살펴봤고, 있을 수 없는 값이 보인 계정이 ${a.hit}개예요. 막지는 않고 알려 주기만 해요.</p>`+a.found.map(x=>`<div class="dzpbAu"><div class="t"><b>${esc(x.nick||"이름 없음")}</b><span>${x.why.length}가지</span><em>${x.join?`가입 ${esc(x.join)}`:"가입 모름"}</em></div><p>${x.why.map(esc).join("<br>")}</p></div>`).join("")+(a.more?`<p class="note">이 밖에 ${a.more}개가 더 있어요.</p>`:"")+`<div class="lab">들어온 신고</div>`}
 function dzPbRepKey(r){return r.uid+":"+r.at}
 function dzPbRepNew(L){const d=V9.rpd||{};return (L||[]).filter(r=>!d[dzPbRepKey(r)]).length}
 function dzPbRepOpen(){if(!DZB.op)return false;try{sfx("open")}catch{}cvSheet("신고 읽기","운영자만 보는 화면이에요",`<p class="note" id="dzPbRn">불러오는 중이에요.</p>`);dzPbBind();
@@ -8974,7 +9002,7 @@ function dzPbRepDraw(){const L=DZPB.rep,B=$("cellBody");if(!B||$("cellH").textCo
  const d=V9.rpd||{},now=Date.now(),lim=TUNE.pub.repHours*3600e3,isD=r=>!!d[dzPbRepKey(r)],nw=dzPbRepNew(L),late=L.filter(r=>!isD(r)&&now-r.at>lim).length;
  const when=t=>{const s=seoul(t);return `${s.date.slice(5)} ${String(s.h).padStart(2,"0")}:${String(s.m).padStart(2,"0")}`};
  const order=L.map((r,i)=>[r,i]).sort((a,b)=>(isD(a[0])-isD(b[0]))||(b[0].at-a[0].at));
- B.innerHTML=`<p class="note">들어온 신고 ${L.length}건 · 살펴볼 것 ${nw}건${late?` · 기준(${TUNE.pub.repHours}시간)을 넘긴 것 ${late}건`:""}</p><p class="note">살펴본 뒤 "살펴봄"을 눌러 두면 아래로 내려가요. 이 표시는 운영자의 저장에만 남아요.</p>`+(L.length?order.map(([r,i])=>{const dn=isD(r),ov=!dn&&now-r.at>lim;
+ B.innerHTML=dzPbAudHtml()+`<p class="note">들어온 신고 ${L.length}건 · 살펴볼 것 ${nw}건${late?` · 기준(${TUNE.pub.repHours}시간)을 넘긴 것 ${late}건`:""}</p><p class="note">살펴본 뒤 "살펴봄"을 눌러 두면 아래로 내려가요. 이 표시는 운영자의 저장에만 남아요.</p>`+(L.length?order.map(([r,i])=>{const dn=isD(r),ov=!dn&&now-r.at>lim;
    return `<div class="dzpbR${dn?" done":""}"><div class="t"><b>${esc(r.name||"이름 없음")}</b><span>${esc(r.why||"기타")}</span><em>${when(r.at)}</em></div>${r.text?`<p>${esc(r.text)}</p>`:""}<small>보낸 사람: ${esc(r.from||"이름 없음")}${r.img?" · 그림 있음":""}${ov?" · 기준을 넘김":""}</small><div class="row">${r.img?`<button class="btn" data-pb="ri:${i}">그림 보기</button>`:""}<button class="btn${dn?"":" pri"}" data-pb="rd:${i}">${dn?"다시 살펴볼 것으로":"살펴봄"}</button></div><div class="im" id="dzPbIm${i}" hidden></div></div>`}).join(""):`<p class="note">들어온 신고가 없어요.</p>`)}
 /* 운영자: AI 하루 상한 */
 function dzPbAiOpen(){if(!DZB.op)return false;try{sfx("open")}catch{}const cur=dzAiMaxN();
@@ -8998,7 +9026,7 @@ dzLiveClick=function(k){if(k==="pbLegal"){dzPbLegal("ai");return true}if(k==="pb
 setInterval(()=>{try{if(!SL||DZPB.gone||typeof ME==="undefined"||!ME||!ME.name||!S.me||!S.me.id)return;
   if(!DZPB.nk&&cap.user&&cap.user.nick){DZPB.nk=1;cap.user.nick(ME.name).then(r=>{DZPB.nkR=r},()=>{})}
   if(DZB.op&&(!DZPB.repAt||Date.now()-DZPB.repAt>TUNE.pub.repFresh*60e3)&&!DZPB.repBusy){DZPB.repBusy=1;dzPbRepLoad().then(L=>{DZPB.rep=L;DZPB.repAt=Date.now();DZPB.repBusy=0})}}catch(e){DZPB.e=e}},5000);
-try{Object.assign(window.__T8,{DZPB,DZLEG,dzPbLegal,dzPbLegalHtml,dzPbWipe,dzPbRepOpen,dzPbRepLoad,dzPbRepNew,dzPbAiOpen,dzAiMaxN,dzPbAiSet,pbSet:()=>slSet(),pbV9:()=>V9,pbErr:()=>String(DZPB.e&&(DZPB.e.stack||DZPB.e)||"")})}catch{}
+try{Object.assign(window.__T8,{DZPB,DZLEG,dzPbLegal,dzPbLegalHtml,dzPbWipe,dzPbRepOpen,dzPbRepLoad,dzPbRepNew,dzPbAudClean,dzPbAudHtml,dzPbAiOpen,dzAiMaxN,dzPbAiSet,pbSet:()=>slSet(),pbV9:()=>V9,pbErr:()=>String(DZPB.e&&(DZPB.e.stack||DZPB.e)||"")})}catch{}
 /* ---------- v28 접속 중 판정 (2026-12-11, 도로시의 요청 "접속 중이 정확하게 체크되고 있는가") ----------
    예전에는 세 가지가 어긋났다.
    1) 공개 문서의 "화면을 떠남"(off) 표시가 실시간 자리보다 먼저였다. 돌아왔다는 기록이 한 번 실패하면(막 깨어난 휴대폰의 통신)
@@ -10023,7 +10051,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-12 10:59 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-12 11:39 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
@@ -10099,7 +10127,7 @@ async function loadFriendOutfit(o,by){if(!by)return;const pd=S.players[by];if(!p
 let plReady=false,plWait=0,plKey="",plAt=0,plT=null;
 function savePlayer(force){if(!cap.db||!S.me.id||!ME||cloudHold)return;
  if(!plReady&&plWait<8){plWait++;clearTimeout(plT);plT=setTimeout(()=>savePlayer(force),1000);return}
- const d={outfit:S.me.outfit||null,ox:S.me.ox,oy:S.me.oy,os:S.me.os,c:S.me.col,gu:S.gu||null,home:S.home||null,follows:myFollows,shelf:shelfPublic(),job:window.__V8?.job?.name||jobOf()?.t||null,room:roomPublic(),taste:tastePublic(),rs:RS.slice(-200),acts:(window.__V9?.acts||[]).slice(-6),give:(window.__V9?.give||[]).slice(-12),rel:window.__V9?.rel?.pl||null,fam:(typeof famPub==="function"?famPub():null),gifts:window.__V9?.sent||null,hm:(()=>{try{return slHmPub()}catch{return null}})(),...(()=>{try{return dzFrPub()}catch{return{}}})(),...(()=>{try{return dzN7Pub()}catch{return{}}})(),...(()=>{try{return slEvPub()}catch{return{}}})(),bld:(window.__V9?.bld||[]).slice(0,5).map(b=>({x:b.x,y:b.y,k:b.k,fl:b.fl,sz:b.sz,c:b.c||"",n:typeof b.n==="string"?b.n.slice(0,12):"",room:b.room&&Array.isArray(b.room.items)?cleanRoom(b.room):null})),tr:(window.__V9?.tr||[]).slice(-40).map(t=>[t.x,t.y,t.t]),rz:(window.__V9?.rz||[]).slice(-40),name:ME?.name||null,g:ME?.g||null,look:ME?.look||null,mp:S.mp&&S.home?{x:Math.round(S.mp.x),y:Math.round(S.mp.y)}:null,dong:lsGet("golmok.dong")||null},k=JSON.stringify(d),now=Date.now();
+ const d={outfit:S.me.outfit||null,ox:S.me.ox,oy:S.me.oy,os:S.me.os,c:S.me.col,gu:S.gu||null,home:S.home||null,follows:myFollows,shelf:shelfPublic(),job:window.__V8?.job?.name||jobOf()?.t||null,room:roomPublic(),taste:tastePublic(),rs:RS.slice(-200),acts:(window.__V9?.acts||[]).slice(-6),give:(window.__V9?.give||[]).slice(-12),rel:window.__V9?.rel?.pl||null,fam:(typeof famPub==="function"?famPub():null),gifts:window.__V9?.sent||null,hm:(()=>{try{return slHmPub()}catch{return null}})(),...(()=>{try{return dzFrPub()}catch{return{}}})(),...(()=>{try{return dzN7Pub()}catch{return{}}})(),...(()=>{try{return slEvPub()}catch{return{}}})(),bld:(window.__V9?.bld||[]).slice(0,5).map(b=>({x:b.x,y:b.y,k:b.k,fl:b.fl,sz:b.sz,c:b.c||"",n:typeof b.n==="string"?b.n.slice(0,12):"",room:b.room&&Array.isArray(b.room.items)?cleanRoom(b.room):null})),tr:(window.__V9?.tr||[]).slice(-40).map(t=>[t.x,t.y,t.t]),rz:(window.__V9?.rz||[]).slice(-40),name:ME?.name||null,...(SL?{}:{g:ME?.g||null}),look:ME?.look||null,mp:S.mp&&S.home?{x:Math.round(S.mp.x),y:Math.round(S.mp.y)}:null,dong:lsGet("golmok.dong")||null},k=JSON.stringify(d),now=Date.now();
  if(force!==true&&k===plKey&&now-plAt<300000)return;plKey=k;plAt=now;d.seen=SL?dzPrNow():now;put("players/"+S.me.id,d)}
 $("bWave").onclick=()=>{say(me,"안녕!",3);if(zr)zr.emit("wave",{x:me.x,z:me.z}).catch(()=>{})};
 
