@@ -2250,6 +2250,11 @@ const TUNE={
   rip:[0,10,18,28,40],ripMax:40,  /* 세기마다 한 번에 떠 있는 물결의 수 */
   ripSec:.9,r0:.2,r1:.95,bright:.5 /* 물결 하나가 퍼지는 초, 처음과 끝의 반지름, 밝기 */
  },
+ /* 비 오는 날의 주민 (B9, 37zs_v28_rainfolk) */
+ rainfolk:{
+  eave:1.15,side:.4,near:.3,      /* 처마 밑: 곳의 가운데에서 길 쪽으로 이만큼(칸), 옆으로 벌려 서는 폭의 비율, 이만큼도 가까워지지 않으면 옮기지 않는다 */
+  saySec:90,bubSec:5,tickSec:4    /* 비가 내리기 시작한 뒤 혼잣말을 하는 동안(초), 말풍선이 떠 있는 초, 살피는 간격(초) */
+ },
  /* 시즌 1과 회색 걷기 (B10, B11, 37zl_v28_grey) */
  grey:{
   fromDay:3,fromHour:18,          /* 작은 회색: 전입한 지 이만큼째 날의 이 시각(서울)부터. 예전 가입자는 바로 */
@@ -9601,6 +9606,53 @@ function dzWetFrame(now,dt){if(!SL||!CS||!cMe)return;const T=TUNE.wet,on=dzWetOn
  dzWetInit();dzWetRip(dt,rain&&DZP.out?lv:0)}
 const dzPrecipFrame28r=dzPrecipFrame;dzPrecipFrame=function(now,dt){dzPrecipFrame28r(now,dt);try{dzWetFrame(now,dt)}catch(e){DZWT.e=e}};
 try{Object.assign(window.__T8,{DZWT,dzWetOn,dzWetFrame,wetFrame:(n,d)=>dzPrecipFrame(n,d),wetErr:()=>String(DZWT.e&&(DZWT.e.stack||DZWT.e)||""),wetRoad:()=>{const r=cChunk&&cChunk.userData?cChunk.userData.road:null;return r&&r.material&&r.material.color?[r.material.color.r,r.material.color.g,r.material.color.b]:null},wetRips:()=>{const A=DZWT.age||[],p=DZWT.pos||[],out=[];for(let i=0;i<A.length;i++)if(A[i]>=0&&A[i]<1)out.push([p[i*3]/CK,p[i*3+2]/CK,A[i]]);return out},wetSeg:(x,y,R)=>dzSeg(x,y,R)})}catch{}
+/* ---------- v28 비 오는 날의 주민 (2026-12-13, 도로시의 승인 "그래 해", 최종 바이블 B9 "비가 오면 주민이 우산을 쓰고") ----------
+   지금까지: 비가 와도 주민 다섯은 맑은 날과 같은 자리(가게에서 길 쪽으로 나온 자리)에 서 있었고, 있는 곳의 글도 "가게 앞"이었다.
+   여기서:
+   - 서는 자리: 비가 오면 가게, 미술관, 공연장에 있는 주민은 처마 밑(건물 쪽으로 바짝)으로 붙어 선다(slAt).
+     주민이 "어디에 있는지"(slNow)는 그대로 둔다: 약속, 모임, 원하는 일이 그 값에 기댄다. 자리는 날씨와 시각만으로 정해져 모두에게 같다.
+     길에 바짝 붙은 가게처럼 예전 자리가 이미 처마만큼 가까우면 옮기지 않는다(글은 처마 밑이 된다).
+     공원, 육교, 길목 같은 바깥 자리에 있는 시간에는 자리를 옮기지 않는다(우산 그림이 와야 자연스럽다: docs/DESIGN.md 4-17).
+     주민을 가게 안으로 들여보내지 않는다(말을 거는 길이 줄어드는 일이다).
+   - 글: 있는 곳의 글이 "주먹밥 식당 처마 밑"이 된다(slWhere). 수첩, 지도, 톡, AI에게 주는 글이 모두 이것을 쓴다.
+   - 말: 준비된 인사에 비 오는 날의 줄이 더해지고(DZRNL), AI에게 주는 카드에 [비] 한 줄이 붙는다.
+     비가 막 내리기 시작하면 화면 안에 있는 주민이 한 번 혼잣말을 한다(DZRNS. 주민마다 하루 한 번, 머리 위 말풍선만, 대화 기록에 남기지 않는다).
+     첫 5분 동안, 이야기하는 동안, 창이 열린 동안에는 하지 않는다.
+   - 저장하는 값은 없다. 숫자는 TUNE.rainfolk. golmok.rainfolk 를 "0"으로 두면 끈다. 점검은 DZP.force=["비",2]로 날씨를 정해 놓고 본다.
+   - 글은 초안이다(작가가 본다). 눈 오는 날의 반응은 만들지 않았다. */
+const DZRN={e:null,lv:-1,t:0,said:{},n:0};
+const DZRNL={
+ sachi:["비 오는 날엔 국물부터 나가요. 옷은 안 젖었어요?","빗소리 들으면서 밥을 쥐는 날이 저는 제일 좋아요."],
+ saemok:["비 오는 날은 블루스가 잘 붙어요. 소리가 낮게 깔리거든요.","오늘은 빗소리 박자가 느리네요. 듣기 좋아요."],
+ ami:["비 오는 날엔 오븐 냄새가 더 멀리 가요. 잠깐 서 있다 가요.","우산은 있어요? 없으면 여기서 비 좀 긋고 가요."],
+ pyeongsan:["나무들은 오늘 물 걱정이 없겠네요.","비 오는 날 잎 색이 제일 진해요."],
+ aeseon:["비 오는 날은 빨래가 안 말라서 다리미가 바빠.","젖은 옷은 그냥 두지 말고 가져와. 금방 봐 줄게."]};
+const DZRNS={sachi:"어, 비 오네요.",saemok:"비가 오네요.",ami:"앗, 비다.",pyeongsan:"비가 오는군요.",aeseon:"어머, 비 오네."};
+const DZRNT={shop:1,museum:1,stage:1};
+function dzRnOn(){if(!SL)return false;let v=null;try{v=lsGet("golmok.rainfolk")}catch{}return v!=="0"}
+/* 지금 비의 세기(0이면 비가 아니다). 눈은 세지 않는다 */
+function dzRnLv(){if(!dzRnOn())return 0;try{const w=DZP.force?DZP.force[0]:weather(),lv=DZP.force?DZP.force[1]:wxLv();return w==="비"?Math.max(0,lv|0):0}catch{return 0}}
+/* 지붕이 있는 곳인가(가게, 미술관, 공연장) */
+function dzRnRoof(sp){const s=sp&&slSpot(sp);return !!(s&&DZRNT[s[5]])}
+/* 처마 밑의 자리: 곳의 가운데에서 길 쪽으로 TUNE.rainfolk.eave 만큼, 옆으로는 주민마다 조금씩 */
+function dzRnAt(id,sp){const s=slSpot(sp),mk=slMk(s),T=TUNE.rainfolk,dx=mk.mx-s[2],dy=mk.my-s[3],L=Math.hypot(dx,dy);if(mk.on||L<.05)return null;
+ const ux=dx/L,uy=dy/L,k=Math.min(L,T.eave),off=((hash(id)%5)-2)*.7*T.side;return[s[2]+ux*k+uy*off,s[3]+uy*k-ux*off,0]}
+const slAt28r=slAt;
+/* 예전 자리가 이미 처마만큼 가까우면(길에 바짝 붙은 가게) 옮기지 않는다 */
+slAt=function(n){const p=slAt28r(n);try{if(!IT.five[n.id]||!dzRnLv())return p;const sp=slNow(n.id);if(!dzRnRoof(sp))return p;const r=dzRnAt(n.id,sp),s=slSpot(sp);return r&&Math.hypot(r[0]-s[2],r[1]-s[3])<Math.hypot(p[0]-s[2],p[1]-s[3])-TUNE.rainfolk.near?r:p}catch(e){DZRN.e=e;return p}};
+const slWhere28r=slWhere;
+slWhere=function(id){const w=slWhere28r(id);try{if(!IT.five[id]||!dzRnLv())return w;const sp=slNow(id);if(sp)return dzRnRoof(sp)?w.replace(/ 앞$/," 처마 밑"):w;return w.replace(/ 앞$/," 처마 밑")}catch(e){DZRN.e=e;return w}};
+const cvGreetPool28r=cvGreetPool;
+cvGreetPool=function(d,part,first){const P=cvGreetPool28r(d,part,first);try{if(SL&&DZRNL[d.id]&&dzRnLv())return[...DZRNL[d.id],...P]}catch(e){DZRN.e=e}return P};
+const slCard28r=slCard;
+slCard=function(d){let s=slCard28r(d);try{if(SL&&IT.five[d.id]&&dzRnLv()){const sp=slNow(d.id),roof=!sp||dzRnRoof(sp);s+=`\n[비] 지금 비가 온다(${wxWord()}). ${roof?"너는 처마 밑에서 비를 긋고 있다.":"너는 바깥 자리에 있어서 비를 조금 맞고 있다."} 비 이야기는 한 번쯤만 자연스럽게 섞고, 날씨 이야기만 되풀이하지 않는다.`}}catch(e){DZRN.e=e}return s};
+/* 비가 막 내리기 시작했을 때의 혼잣말: 화면 안에 있는 주민만, 주민마다 하루 한 번 */
+function dzRnCan(){try{if(dzFxOn())return false}catch{}if(!cityMode||mapMode||inside||(typeof placeIn!=="undefined"&&placeIn)||document.hidden)return false;
+ if(document.querySelector(".sheet.on")||document.body.classList.contains("dzsub")||document.body.classList.contains("r1p"))return false;const g=$("gate");return !(g&&!g.hidden)}
+function dzRnTick(){if(!SL)return;const T=TUNE.rainfolk,lv=dzRnLv(),now=Date.now(),was=DZRN.lv;DZRN.lv=lv;if(was<0)return;if(lv>0&&was===0)DZRN.t=now;if(!lv||!DZRN.t||now-DZRN.t>T.saySec*1000||!dzRnCan())return;
+ const d=today10();for(const id in DZRNS){if(DZRN.said[id]===d||!IT.five[id])continue;const a=actors.find(q=>q.def.id===id);if(!a||!cvOnScr(id))continue;DZRN.said[id]=d;DZRN.n++;mapSay(a,DZRNS[id],T.bubSec);return}}
+setInterval(()=>{try{dzRnTick()}catch(e){DZRN.e=e}},TUNE.rainfolk.tickSec*1000);
+try{Object.assign(window.__T8,{DZRN,DZRNL,DZRNS,dzRnOn,dzRnLv,dzRnRoof,dzRnAt,dzRnTick,dzRnCan,rnErr:()=>String(DZRN.e&&(DZRN.e.stack||DZRN.e)||""),rnAt:id=>{const n=NPCS.find(q=>q.id===id);return slAt(n)},rnAt0:id=>{const n=NPCS.find(q=>q.id===id);return slAt28r(n)},rnWhere:id=>slWhere(id),rnNow:id=>slNow(id),rnPool:(id,first)=>{const d=NPCS.find(q=>q.id===id);return cvGreetPool(d,cvPart(),!!first)},rnCard:id=>slCard(NPCS.find(q=>q.id===id)),rnSpot:sp=>{const s=slSpot(sp);return s?[s[2],s[3],s[5]]:null}})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -10191,7 +10243,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-13 01:43 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-13 15:44 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
