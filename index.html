@@ -2255,6 +2255,12 @@ const TUNE={
   eave:1.15,side:.4,near:.3,      /* 처마 밑: 곳의 가운데에서 길 쪽으로 이만큼(칸), 옆으로 벌려 서는 폭의 비율, 이만큼도 가까워지지 않으면 옮기지 않는다 */
   saySec:90,bubSec:5,tickSec:4    /* 비가 내리기 시작한 뒤 혼잣말을 하는 동안(초), 말풍선이 떠 있는 초, 살피는 간격(초) */
  },
+ /* 자막 대화의 거리와 말풍선 쌓기 (B6, 37zt_v28_talknear) */
+ talkcam:{
+  near:16,keep:4,                 /* 주민 인형과 이만큼(3D 단위) 안이면 자막 대화로 바뀐다(2026-12-16 전의 값 그대로), 이야기하는 동안에는 이만큼 더 멀어져야 닫힌다 */
+  holdSec:90,                     /* 자막으로 이야기하는 동안 주민을 그 자리에 세워 두는 초(다 가기 전에 다시 건다) */
+  bubGap:6,bubTop:100             /* 겹친 말풍선 사이의 틈(px), 말풍선이 이 높이(px)보다 위로는 올라가지 않는다 */
+ },
  /* 시즌 1과 회색 걷기 (B10, B11, 37zl_v28_grey) */
  grey:{
   fromDay:3,fromHour:18,          /* 작은 회색: 전입한 지 이만큼째 날의 이 시각(서울)부터. 예전 가입자는 바로 */
@@ -5545,7 +5551,7 @@ function dzSubMark(){const L=$("cwLog");if(!L)return;const es=[...L.children];le
 const dzSugOn=()=>{try{return lsGet("golmok.sug")==="1"}catch{return false}};
 function dzSubSug(n){let B=$("dzSug");if(!B){B=document.createElement("div");B.id="dzSug";$("cwForm").before(B);B.onclick=e=>{const b=e.target.closest("button[data-s]");if(!b)return;const I=$("cwIn");if(!I)return;I.value=b.dataset.s;DZ.used=DZ.used||{};DZ.used[b.dataset.s]=1;try{$("cwForm").requestSubmit()}catch{$("cwForm").dispatchEvent(new Event("submit",{cancelable:true}))}dzSubSug(dzSubNpc())}}
  if(!n||!dzSugOn()){B.innerHTML="";B.dataset.k="";return}const used=DZ.used||{},pool=[...(DZSUG[n.id]||[]),...DZSUG["*"]].filter(s=>!used[s]).slice(0,2),key=n.id+"|"+pool.join("|");if(B.dataset.k===key)return;B.dataset.k=key;B.innerHTML=pool.map((s,i)=>`<button type="button" data-s="${esc(s)}"><i>${i+1}</i>${esc(s)}</button>`).join("")}
-function dzSubSync(){if(!SL)return;const n=dzSubNpc(),b=document.body;try{dzPplSync(!!n)}catch(e){}const on=!!n&&!inside&&!mapMode;if(on!==b.classList.contains("dzsub")){b.classList.toggle("dzsub",on);DZ.talkT=performance.now()}
+function dzSubSync(){if(!SL)return;const n=dzSubNpc(),b=document.body;try{dzPplSync(!!n)}catch(e){}const on=!!n&&!inside&&!mapMode&&dzTkBy(n.id);if(on!==b.classList.contains("dzsub")){b.classList.toggle("dzsub",on);DZ.talkT=performance.now()}
  if(!on){if(DZ.talk){const q=dzToyOf(DZ.talk);if(q){q.userData.look=null;q.userData.talk=false}DZ.talk=null}return}
  try{const H=$("cvHead");if(H&&!$("cvFace")){const s=document.createElement("span");s.className="face s";s.innerHTML='<canvas id="cvFace" width="96" height="128"></canvas>';H.prepend(s)}const c=$("cvFace");if(c&&c.dataset.for!==n.id){c.dataset.for=n.id;delete c.dataset.dz;const x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);dzFaceInto(c,Object.assign({},n,{id:n.id}),"smile")}
   const cb=$("cvCard");if(cb&&!cb.dataset.dzi){cb.dataset.dzi="1";cb.innerHTML=ic("idcard",22);cb.setAttribute("aria-label","주민증")}
@@ -5557,8 +5563,8 @@ function dzSubSync(){if(!SL)return;const n=dzSubNpc(),b=document.body;try{dzPplS
 function dzToyOf(id){try{for(const q of cChunk?.userData?.npcs||[])if(q.n.id===id&&q.toy)return q.toy}catch{}return null}
 /* 자막 대화의 시점: 주민을 가까이에서 올려다본다. 0.6초에 걸쳐 옮긴다 */
 const DZC=typeof THREE!=="undefined"?{p:new THREE.Vector3(),l:new THREE.Vector3(),a:new THREE.Vector3(),b:new THREE.Vector3(),k:0,last:0}:null;
-function dzCam(X,Y,Z){if(!DZC)return;const now=performance.now(),dt=Math.min(.1,(now-(DZC.last||now))/1000);DZC.last=now;const toy=DZ.talk&&document.body.classList.contains("dzsub")?dzToyOf(DZ.talk):null;let near=false;
- if(toy){const dx=X-toy.position.x,dz=Z-toy.position.z,d=Math.hypot(dx,dz);near=d<16;if(near){const ux=d>.2?dx/d:Math.sin(cyaw),uz=d>.2?dz/d:Math.cos(cyaw);toy.userData.look=Math.atan2(ux,uz);toy.userData.talk=true;DZC.a.set(toy.position.x+ux*11.5,toy.position.y+2.5,toy.position.z+uz*11.5);DZC.b.set(toy.position.x,toy.position.y+1.05,toy.position.z)}}
+function dzCam(X,Y,Z){if(!DZC)return;dzTkMe(X,Z);const now=performance.now(),dt=Math.min(.1,(now-(DZC.last||now))/1000);DZC.last=now;const toy=DZ.talk&&document.body.classList.contains("dzsub")?dzToyOf(DZ.talk):null;let near=false;
+ if(toy){const dx=X-toy.position.x,dz=Z-toy.position.z,d=Math.hypot(dx,dz);near=d<dzTkR(DZC.k>0);if(near){const ux=d>.2?dx/d:Math.sin(cyaw),uz=d>.2?dz/d:Math.cos(cyaw);toy.userData.look=Math.atan2(ux,uz);toy.userData.talk=true;DZC.a.set(toy.position.x+ux*11.5,toy.position.y+2.5,toy.position.z+uz*11.5);DZC.b.set(toy.position.x,toy.position.y+1.05,toy.position.z)}}
  if(DZ.cmL&&(!near||DZ.cmL.id!==DZ.talk)){if(DZ.cmL.L)DZ.cmL.L.visible=true;DZ.cmL=null}
  const tg=near?1:0;DZC.k+=(tg-DZC.k)*Math.min(1,dt*(dzRM()?60:5.5));if(Math.abs(tg-DZC.k)<.003)DZC.k=tg;if(DZC.k<=0){if(SLT.me&&!SLT.me.visible)SLT.me.visible=true;return}
  const k=DZC.k*DZC.k*(3-2*DZC.k);DZC.p.copy(ccam.position).lerp(DZC.a,k);DZC.l.set(X,Y+1.6+clamp((56-cdist)/32,0,1)*2.6,Z).lerp(DZC.b,k);ccam.position.copy(DZC.p);ccam.lookAt(DZC.l);
@@ -9653,6 +9659,61 @@ function dzRnTick(){if(!SL)return;const T=TUNE.rainfolk,lv=dzRnLv(),now=Date.now
  const d=today10();for(const id in DZRNS){if(DZRN.said[id]===d||!IT.five[id])continue;const a=actors.find(q=>q.def.id===id);if(!a||!cvOnScr(id))continue;DZRN.said[id]=d;DZRN.n++;mapSay(a,DZRNS[id],T.bubSec);return}}
 setInterval(()=>{try{dzRnTick()}catch(e){DZRN.e=e}},TUNE.rainfolk.tickSec*1000);
 try{Object.assign(window.__T8,{DZRN,DZRNL,DZRNS,dzRnOn,dzRnLv,dzRnRoof,dzRnAt,dzRnTick,dzRnCan,rnErr:()=>String(DZRN.e&&(DZRN.e.stack||DZRN.e)||""),rnAt:id=>{const n=NPCS.find(q=>q.id===id);return slAt(n)},rnAt0:id=>{const n=NPCS.find(q=>q.id===id);return slAt28r(n)},rnWhere:id=>slWhere(id),rnNow:id=>slNow(id),rnPool:(id,first)=>{const d=NPCS.find(q=>q.id===id);return cvGreetPool(d,cvPart(),!!first)},rnCard:id=>slCard(NPCS.find(q=>q.id===id)),rnSpot:sp=>{const s=slSpot(sp);return s?[s[2],s[3],s[5]]:null}})}catch{}
+/* ---------- v28 자막 대화는 곁에서만, 말풍선은 겹치지 않게 (2026-12-16, 도로시의 지시 "화면 오류 있는 것들 잡아내", 최종 바이블 B6) ----------
+   찾은 것(포트폴리오 촬영 중):
+   1. 자막 대화가 켜졌는데 화면에 주민이 없었다. 자막은 대화 상대(CV.focus)만 있으면 켜졌고, 주민을 가까이서 비추는 시점(dzCam)은 주민 인형과 16 안에 있을 때만 붙었다.
+      그래서 내가 거리에서 한 말에 몇 칸 떨어진 주민이 대답하거나, 이야기하던 주민이 제 일과로 걸어가 버리거나, 내가 걸어서 멀어지면 빈 거리 위에 자막만 남았다.
+   2. 나란히 선 주민들이 함께 말하면 말풍선이 서로 겹쳤다(비 오는 날의 혼잣말, 둘의 수다).
+   여기서:
+   - 자막은 주민 곁(TUNE.talkcam.near)에 있을 때만 켠다(dzTkBy, dzSubSync가 묻는다). 멀리서 주고받는 말은 예전처럼 대화창과 머리 위 말풍선으로 본다.
+     그 주민에게 걸어가 곁에 서면 자막으로 바뀐다. 주민에게 말을 거는 길은 그대로다(줄이지 않았다).
+   - 자막으로 이야기하는 동안에는 주민이 그 자리에 서 있는다(cvHold를 다 가기 전에 다시 건다). 주민이 "어디에 있는지"(slNow)는 건드리지 않는다.
+   - 내가 걸어서 멀어지면(near+keep) 닫기 단추를 누른 것처럼 이야기가 끝난다. 적던 말이 있으면 대화창은 그대로 둔다.
+   - 주민끼리의 말풍선이 겹치면 화면에서 더 위에 있는(더 먼) 쪽을 위로 올린다. 올릴 자리가 없으면 그동안 숨긴다. 말풍선은 여전히 말한 사람 위에만 뜬다.
+   - 대화창이 열려 있을 때에도, 말한 주민이 화면 밖이면 말풍선을 화면 끝에 붙여 두지 않고 그동안 숨긴다(대답은 대화창에 적혀 있다).
+   - 인형이 없는 판(상자 건물, 걸어 다니는 이웃)은 예전 그대로다. 저장하는 값은 없다. 숫자는 TUNE.talkcam. golmok.talknear 를 "0"으로 두면 끈다. */
+var DZTK={me:null,was:null,out:0,held:0,stack:0,off:0,born:new WeakMap(),e:null};
+function dzTkOn(){try{return SL&&lsGet("golmok.talknear")!=="0"}catch{return !!SL}}
+function dzTkMe(X,Z){DZTK.me=[X,Z]}
+function dzTkR(keep){const T=TUNE.talkcam;return T.near+(keep&&dzTkOn()?T.keep:0)}
+/* 나와 주민 인형 사이(3D 단위). 인형이 없거나 내 자리를 아직 모르면 -1 */
+function dzTkD(id){const toy=dzToyOf(id);if(!toy||!DZTK.me)return -1;return Math.hypot(DZTK.me[0]-toy.position.x,DZTK.me[1]-toy.position.z)}
+/* 자막으로 이야기할 만큼 곁인가 */
+function dzTkBy(id){if(!dzTkOn())return true;const d=dzTkD(id);if(d<0)return true;return d<dzTkR(document.body.classList.contains("dzsub")&&DZ.talk===id)}
+function dzTkTick(){if(!dzTkOn())return;const b=document.body,n=dzSubNpc();
+ if(b.classList.contains("dzsub")&&n){DZTK.was=n.id;const h=CV.hold[n.id],ms=TUNE.talkcam.holdSec*1000;if(dzToyOf(n.id)&&(!h||h.u-Date.now()<ms/2)){cvHold(n.id,ms);DZTK.held++}return}
+ const id=DZTK.was;if(!id)return;DZTK.was=null;
+ /* 자막이 막 꺼졌다: 대화 상대는 그대로인데 멀어져서 꺼진 것이면 걸어 나간 것이다 */
+ if(n&&n.id===id&&!inside&&!mapMode&&!dzTkBy(id)){DZTK.out++;const I=$("cwIn"),typing=!!I&&(!!I.value||document.activeElement===I);dzTalkEnd();if(!typing)cvHide()}}
+/* 주민끼리 겹친 말풍선: 아래쪽(가까운 사람) 것은 두고 위쪽 것을 올린다 */
+function dzTkStack(){if(!dzTkOn()||document.body.classList.contains("dzsub"))return;const L=[],chat=document.body.classList.contains("r1chat"),W=cv.clientWidth,H=cv.clientHeight,B=TUNE.bub,T0=TUNE.talkcam;let cw;
+ /* 작은 화면에서는 대화창이 높아서 말풍선이 대화창 머리를 덮는다: 대화창 위로 비키고, 그러면 말한 사람에게서 너무 멀어질 때에는 그동안 숨긴다. 숨겼으면 false */
+ const clr=(el,y)=>{if(cw===undefined){const e=$("cw"),r=e?e.getBoundingClientRect():null;cw=r&&r.height>0?r:null}if(!cw)return true;
+  const r=el.getBoundingClientRect(),over=r.bottom-(cw.top-8);if(over<=0||r.left>=cw.right||cw.left>=r.right)return true;
+  const tp=parseFloat(el.style.top)-over;if(Math.abs(tp-y)>B.slip||tp-r.height<T0.bubTop){el.style.display="none";DZTK.off++;return false}el.style.top=tp+"px";return true};
+ for(const q of cvQs()){const el=q.a&&q.a.bub;if(!el||!el.textContent||el.style.display==="none")continue;
+  /* 대화창이 열려 있는 동안에도 말풍선은 말한 사람 머리 위에만 뜬다: 화면 밖이거나 제자리에서 TUNE.bub.slip보다 멀리 밀려야 하면 그동안 숨긴다(대답은 대화창에 그대로 적힌다) */
+  if(chat&&!q.a.bubPin){_cv3.set(q.sp.position.x,3.9,q.sp.position.z).project(ccam);const x=(_cv3.x*.5+.5)*W,y=(-_cv3.y*.5+.5)*H;
+   if(_cv3.z>1||x<-B.edge||x>W+B.edge||Math.abs(clamp(y,150,Math.max(160,H-270))-y)>B.slip){el.style.display="none";DZTK.off++;continue}
+   /* 작은 화면에서는 대화창이 높아서 말풍선이 대화창 머리를 덮는다: 대화창 위로 비키고, 그러면 말한 사람에게서 너무 멀어질 때에는 숨긴다 */
+   if(!clr(el,y))continue}
+  L.push({el})}
+ /* 내 말풍선도 대화창을 덮지 않는다(내가 한 말은 대화창에 적혀 있다) */
+ if(chat&&me&&me.bub&&me.bub.textContent&&me.bub.style.display!=="none"&&cMe){_cv3.set(cMe.position.x,cMe.position.y+3.9,cMe.position.z).project(ccam);clr(me.bub,(-_cv3.y*.5+.5)*H)}
+ if(L.length<2)return;const T=TUNE.talkcam,c=cv.getBoundingClientRect();for(const o of L){const r=o.el.getBoundingClientRect();o.l=r.left;o.r=r.right;o.t=r.top;o.b=r.bottom}
+ /* 말이 언제 나왔는지 적어 둔다: 올릴 자리가 없으면 둘 가운데 먼저 나온 말을 그동안 숨긴다(새로 한 말이 보여야 한다) */
+ const now=performance.now();for(const o of L){let r=DZTK.born.get(o.el);if(!r||r.x!==o.el.textContent)DZTK.born.set(o.el,r={x:o.el.textContent,t:now});o.t0=r.t}
+ /* 올릴 수 있는 높이: TUNE.talkcam.bubTop, 위쪽에 소식 줄이나 첫날 안내 줄이 떠 있으면 그 아래까지 */
+ L.sort((p,q)=>q.b-p.b);const put=[L[0]];let lim=-1;
+ for(let i=1;i<L.length;i++){const o=L[i];for(let g=0;g<4;g++){let up=0,blk=null;for(const p of put)if(o.l<p.r&&p.l<o.r&&o.t-up<p.b&&p.t<o.b-up){up=o.b-p.t+T.bubGap;blk=p}
+   if(!blk){put.push(o);break}DZTK.stack++;
+   if(lim<0){lim=c.top+T.bubTop;for(const k of ["coach","r1News"]){const e=$(k);if(e&&!e.hidden){const r=e.getBoundingClientRect();if(r.width>0&&r.bottom+4>lim&&getComputedStyle(e).opacity!=="0")lim=r.bottom+4}}}
+   if(o.t-up>=lim){o.el.style.top=(parseFloat(o.el.style.top)-up)+"px";o.t-=up;o.b-=up;put.push(o);break}
+   if(o.t0>blk.t0){blk.el.style.display="none";put.splice(put.indexOf(blk),1);continue}
+   o.el.style.display="none";break}}}
+const cvBub28t=cvBub;cvBub=function(dt){cvBub28t(dt);try{dzTkStack()}catch(e){DZTK.e=e}};
+if(SL)setInterval(()=>{try{dzTkTick()}catch(e){DZTK.e=e}},350);
+try{Object.assign(window.__T8,{DZTK,dzTkOn,dzTkD,dzTkBy,dzTkR,dzTkTick,dzTkStack,tkErr:()=>String(DZTK.e&&(DZTK.e.stack||DZTK.e)||""),tkQs:()=>cvQs().map(q=>({id:q.m.id,x:q.m.x,y:q.m.y})),tkToy:id=>{const t=dzToyOf(id);return t?[t.position.x,t.position.y,t.position.z]:null},tkCam:()=>[ccam.position.x,ccam.position.y,ccam.position.z],tkMeVis:()=>!!(SLT.me&&SLT.me.visible)})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -10243,7 +10304,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-13 15:44 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-16 13:18 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
