@@ -2259,7 +2259,8 @@ const TUNE={
  talkcam:{
   near:16,keep:4,                 /* 주민 인형과 이만큼(3D 단위) 안이면 자막 대화로 바뀐다(2026-12-16 전의 값 그대로), 이야기하는 동안에는 이만큼 더 멀어져야 닫힌다 */
   holdSec:90,                     /* 자막으로 이야기하는 동안 주민을 그 자리에 세워 두는 초(다 가기 전에 다시 건다) */
-  bubGap:6,bubTop:100             /* 겹친 말풍선 사이의 틈(px), 말풍선이 이 높이(px)보다 위로는 올라가지 않는다 */
+  bubGap:6,bubTop:100,            /* 겹친 말풍선 사이의 틈(px), 말풍선이 이 높이(px)보다 위로는 올라가지 않는다 */
+  clear:3.5                       /* 가까이 비추는 동안 시점과 상대 사이의 선에서 이만큼(3D 단위) 안에 든 다른 인형은 그동안 숨긴다 */
  },
  /* 시즌 1과 회색 걷기 (B10, B11, 37zl_v28_grey) */
  grey:{
@@ -9671,8 +9672,10 @@ try{Object.assign(window.__T8,{DZRN,DZRNL,DZRNS,dzRnOn,dzRnLv,dzRnRoof,dzRnAt,dz
    - 내가 걸어서 멀어지면(near+keep) 닫기 단추를 누른 것처럼 이야기가 끝난다. 적던 말이 있으면 대화창은 그대로 둔다.
    - 주민끼리의 말풍선이 겹치면 화면에서 더 위에 있는(더 먼) 쪽을 위로 올린다. 올릴 자리가 없으면 그동안 숨긴다. 말풍선은 여전히 말한 사람 위에만 뜬다.
    - 대화창이 열려 있을 때에도, 말한 주민이 화면 밖이면 말풍선을 화면 끝에 붙여 두지 않고 그동안 숨긴다(대답은 대화창에 적혀 있다).
-   - 인형이 없는 판(상자 건물, 걸어 다니는 이웃)은 예전 그대로다. 저장하는 값은 없다. 숫자는 TUNE.talkcam. golmok.talknear 를 "0"으로 두면 끈다. */
-var DZTK={me:null,was:null,out:0,held:0,stack:0,off:0,born:new WeakMap(),e:null};
+   - 자막 대화로 가까이 비추는 동안에는 다른 사람의 이름표를 숨긴다(dzTkTags).
+   - 가까이 비추는 동안 시점과 상대 사이에 선 다른 인형은 그동안 숨긴다(dzTkClear).
+   - 걸어 다니는 이웃도 인형이 있으므로 같은 규칙이다. 인형이 없는 판(상자 건물)은 예전 그대로다. 저장하는 값은 없다. 숫자는 TUNE.talkcam. golmok.talknear 를 "0"으로 두면 끈다. */
+var DZTK={me:null,was:null,out:0,held:0,stack:0,off:0,born:new WeakMap(),tags:new Set(),hid:0,blk:new Set(),blkN:0,e:null};
 function dzTkOn(){try{return SL&&lsGet("golmok.talknear")!=="0"}catch{return !!SL}}
 function dzTkMe(X,Z){DZTK.me=[X,Z]}
 function dzTkR(keep){const T=TUNE.talkcam;return T.near+(keep&&dzTkOn()?T.keep:0)}
@@ -9711,9 +9714,25 @@ function dzTkStack(){if(!dzTkOn()||document.body.classList.contains("dzsub"))ret
    if(o.t-up>=lim){o.el.style.top=(parseFloat(o.el.style.top)-up)+"px";o.t-=up;o.b-=up;put.push(o);break}
    if(o.t0>blk.t0){blk.el.style.display="none";put.splice(put.indexOf(blk),1);continue}
    o.el.style.display="none";break}}}
+/* 자막 대화로 가까이 비추는 동안에는 다른 사람의 이름표를 숨긴다: 이름표는 벽이나 사람에 가려지지 않아서, 상대 뒤에 선 사람의 "낯선 이웃" 표가 상대 머리 위에 떠 보였다.
+   상대의 이름표는 dzCam이 숨긴다. 끝나면 내가 숨긴 것만 되돌린다 */
+function dzTkTags(){const on=dzTkOn()&&!!DZC&&DZC.k>.2&&document.body.classList.contains("dzsub"),H=DZTK.tags;
+ if(on){for(const q of CM)if(q.t==="npc"&&q.L&&q.id!==DZ.talk&&q.L.visible){q.L.visible=false;H.add(q.L);DZTK.hid++}}
+ else if(H.size){for(const L of H)L.visible=true;H.clear()}}
+/* 가까이 비추는 동안 시점과 상대 사이에 선 다른 인형(주민, 걷는 이웃, 행인)을 그동안 숨긴다: 곁에 멈춰 선 이웃의 뒤통수가 화면을 반쯤 가렸다.
+   시점에서 상대 앞까지의 선에서 TUNE.talkcam.clear 안에 든 인형만 숨기고, 비키거나 이야기가 끝나면 되돌린다. 상대 옆에 나란히 선 사람은 그대로 보인다 */
+function dzTkClear(){const H=DZTK.blk,toy=dzTkOn()&&DZC&&DZC.k>.2&&document.body.classList.contains("dzsub")?dzToyOf(DZ.talk):null;
+ if(!toy){if(H.size){for(const g of H)g.visible=true;H.clear()}return}
+ if(H.has(toy)){toy.visible=true;H.delete(toy)}
+ const ax=ccam.position.x,az=ccam.position.z,vx=toy.position.x-ax,vz=toy.position.z-az,LL=vx*vx+vz*vz||1,R=TUNE.talkcam.clear,C=new Set();
+ for(const q of cvQs())if(q.toy&&q.toy!==toy)C.add(q.toy);for(const w of DZ7.ppl)if(w.g&&w.g!==toy)C.add(w.g);
+ for(const g of C){const t=clamp(((g.position.x-ax)*vx+(g.position.z-az)*vz)/LL,-.35,.8),hit=Math.hypot(g.position.x-(ax+vx*t),g.position.z-(az+vz*t))<R;
+  if(hit){if(g.visible){g.visible=false;H.add(g);DZTK.blkN++}}else if(H.has(g)){g.visible=true;H.delete(g)}}
+ for(const g of H)if(!C.has(g))H.delete(g)}
+const dzCam28t=dzCam;dzCam=function(X,Y,Z){dzCam28t(X,Y,Z);try{dzTkTags();dzTkClear()}catch(e){DZTK.e=e}};
 const cvBub28t=cvBub;cvBub=function(dt){cvBub28t(dt);try{dzTkStack()}catch(e){DZTK.e=e}};
 if(SL)setInterval(()=>{try{dzTkTick()}catch(e){DZTK.e=e}},350);
-try{Object.assign(window.__T8,{DZTK,dzTkOn,dzTkD,dzTkBy,dzTkR,dzTkTick,dzTkStack,tkErr:()=>String(DZTK.e&&(DZTK.e.stack||DZTK.e)||""),tkQs:()=>cvQs().map(q=>({id:q.m.id,x:q.m.x,y:q.m.y})),tkToy:id=>{const t=dzToyOf(id);return t?[t.position.x,t.position.y,t.position.z]:null},tkCam:()=>[ccam.position.x,ccam.position.y,ccam.position.z],tkMeVis:()=>!!(SLT.me&&SLT.me.visible)})}catch{}
+try{Object.assign(window.__T8,{DZTK,dzTkOn,dzTkD,dzTkBy,dzTkR,dzTkTick,dzTkStack,tkErr:()=>String(DZTK.e&&(DZTK.e.stack||DZTK.e)||""),tkVis:id=>{const t=dzToyOf(id);return t?!!t.visible:null},tkBlk:()=>DZTK.blk.size,tkTags:()=>CM.filter(q=>q.t==="npc"&&q.L).map(q=>[q.id,!!q.L.visible]),tkQs:()=>cvQs().map(q=>({id:q.m.id,x:q.m.x,y:q.m.y})),tkToy:id=>{const t=dzToyOf(id);return t?[t.position.x,t.position.y,t.position.z]:null},tkCam:()=>[ccam.position.x,ccam.position.y,ccam.position.z],tkMeVis:()=>!!(SLT.me&&SLT.me.visible)})}catch{}
 /* ---------- v8.2 세상(오늘의 소식) · 프로필 · 집의 노래 · 화면 자막 ---------- */
 function npcCaption(name,text){const C=$("npcCap");if(!C||R1||Date.now()-(window.__meSaid||0)>90000)return;const d=document.createElement("div");d.innerHTML=`<b>${esc(name)}</b>${esc(clean(String(text)).slice(0,120))}`;C.append(d);while(C.children.length>3)C.firstChild.remove();setTimeout(()=>d.remove(),Math.min(11000,5000+String(text).length*70))}
 let WORLD={date:"2026-12-07",items:[
@@ -10304,7 +10323,7 @@ function noteFrame(now){fpsN++;if(now-fpsT>1000){fps=Math.round(fpsN*1000/(now-f
 function aiTrailTxt(t0){try{const T=window.__og&&window.__og.aiTrail?window.__og.aiTrail():[];const L=T.slice(-6).map(x=>`${x.m} ${x.r} ${(x.ms/1000).toFixed(1)}초`);return L.length?" · 모델별: "+L.join(" > "):""}catch{return ""}}
 function dgQl(){try{if(typeof SLQ==="undefined"||!SL)return "";const l=SLQ.ql|0;return ` · 화면 단계 ${l}${l?"(가볍게)":""}${SLQ.avg?` · 한 장 ${SLQ.avg}ms`:""}`}catch{return ""}}
 async function renderCheck(extra){const rows=[];const ok=(n,good,txt)=>rows.push([n,good,txt]);
- ok("판",true,"12-16 13:18 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
+ ok("판",true,"12-16 13:40 올림");try{if(SL&&typeof dzVolDiag==="function")ok("소리",true,dzVolDiag())}catch{}
  const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);ok("기기",true,`${mob?"모바일":"PC"} · 화면 ${innerWidth}×${innerHeight}`);
  ok("3D 화면",fps>14,fps>14?`그려지는 중 · 초당 ${fps}장${fpsLow&&fpsLow<fps?` (가장 느릴 때 ${fpsLow}장)`:""}${dgQl()}`:fps>0?`느려요 · 초당 ${fps}장${dgQl()}`:"멈춰 있어요");
  ok("주민 AI",!!cap.sample&&aiState!=="denied"&&aiState!=="none",!cap.sample?"이 화면에서는 쓸 수 없어요 (기본 대답 모드)":aiState==="on"?"연결됨 · 자유 대화":aiState==="denied"?"허용이 안 됐어요":aiState==="unknown"?"아직 대화 전 · 아래 버튼으로 시험":"응답 문제: "+aiState);
